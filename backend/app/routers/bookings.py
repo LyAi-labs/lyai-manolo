@@ -4,16 +4,25 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from ..database import get_db
-from ..models import Booking, ClassType, User
+from ..models import Booking, ClassScript, ClassType, User
 from ..schemas import BookingOut, BookingIn
 from ..auth import get_current_user
 from .. import tg
 from .catalog import ref_today, get_week_slots
+from .scripts import script_image_url
 
 router = APIRouter(tags=["bookings"])
 
 
-def _serialize(b: Booking) -> dict:
+def _serialize(b: Booking, db: Session | None = None) -> dict:
+    script = None
+    if db is not None:
+        script = (
+            db.query(ClassScript)
+            .filter(ClassScript.booking_id == b.id, ClassScript.share_with_student.is_(True))
+            .order_by(ClassScript.id.desc())
+            .first()
+        )
     return {
         "id": b.id,
         "type": b.class_type.name if b.class_type else "",
@@ -24,13 +33,16 @@ def _serialize(b: Booking) -> dict:
         "payment": b.payment_status,
         "status": b.status,
         "room": b.room,
+        "script_id": script.id if script else None,
+        "script_title": script.title if script else None,
+        "image_url": script_image_url(script) if script else None,
     }
 
 
 @router.get("/bookings", response_model=list[BookingOut])
 def my_bookings(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     rows = db.query(Booking).filter(Booking.user_id == user.id).all()
-    return [_serialize(b) for b in rows]
+    return [_serialize(b, db) for b in rows]
 
 
 @router.post("/bookings", response_model=BookingOut)

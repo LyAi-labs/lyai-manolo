@@ -74,6 +74,9 @@ class BookingOut(BaseModel):
     payment: str
     status: str
     room: str
+    script_id: Optional[int] = None
+    script_title: Optional[str] = None
+    image_url: Optional[str] = None
 
 
 class StudentCreate(BaseModel):

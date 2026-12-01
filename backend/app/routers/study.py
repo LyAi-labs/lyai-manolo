@@ -23,6 +23,7 @@ from ..models import (
     Booking,
     ClassNote,
     ClassReport,
+    ClassScript,
     DailyStudy,
     Lesson,
     LessonProgress,
@@ -248,6 +249,38 @@ def _build_sources_for_student(db: Session, student: User) -> list[dict]:
             "full_text": sn.content,
             "author_id": sn.author_id,
             "deletable": True,
+        })
+
+    # E) Guiones de clase compartidos (SOLO student_script, NUNCA teacher_script)
+    cscripts = (
+        db.query(ClassScript)
+        .filter(ClassScript.student_id == student.id, ClassScript.share_with_student.is_(True))
+        .order_by(ClassScript.id.desc())
+        .all()
+    )
+    for sc in cscripts:
+        try:
+            st = json.loads(sc.student_script_json or "{}")
+        except Exception:
+            st = {}
+        parts = [f"Objetivo: {st.get('objective') or sc.topic}"]
+        phrases = st.get("key_phrases") or []
+        if phrases:
+            parts.append("Frases clave: " + ", ".join(f"{p.get('fr','')} ({p.get('es','')})" for p in phrases[:10]))
+        if st.get("mini_activity"):
+            parts.append(f"Actividad: {st['mini_activity']}")
+        if st.get("homework_hint"):
+            parts.append(f"Repaso: {st['homework_hint']}")
+        full = "\n".join(parts).strip()
+        sources.append({
+            "id": f"script:{sc.id}",
+            "kind": "script",
+            "title": f"Guion · {sc.title}",
+            "date": (sc.created_at or "")[:10],
+            "level": sc.level or student.level or "A1",
+            "excerpt": (st.get("objective") or sc.topic)[:160],
+            "full_text": full,
+            "deletable": False,
         })
 
     return sources

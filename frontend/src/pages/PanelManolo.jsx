@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
-  CalendarClock, Upload, Clock, Plus, Video, ArrowLeft, Coffee, Brain,
+  CalendarClock, Upload, Clock, Plus, Video, ArrowLeft, Coffee, Brain, FileText,
   UserPlus, X, KeyRound, BookOpen, Check, Lightbulb, ChevronRight, Sparkles, SlidersHorizontal,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -82,6 +82,9 @@ export default function PanelManolo() {
           </div>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
+          <Link to="/guiones" className="bg-brand-50 ring-1 ring-brand-200 hover:bg-brand-100 text-brand-700 text-[12.5px] font-bold rounded-xl px-3.5 py-2 flex items-center gap-1.5">
+            <FileText className="w-4 h-4 text-brand-600" />{t('guiones.openBtn')}
+          </Link>
           <button onClick={() => setScheduleOpen(true)} className="bg-white ring-1 ring-slate-200 hover:ring-brand-300 text-slate-700 text-[12.5px] font-semibold rounded-xl px-3.5 py-2 flex items-center gap-1.5">
             <CalendarClock className="w-4 h-4 text-brand-600" />{t('panel.availability')}
           </button>
@@ -120,7 +123,18 @@ export default function PanelManolo() {
                 <div className="font-mono text-[12px] font-bold text-slate-400 w-12 shrink-0">{b.time}</div>
                 <div className={`flex-1 rounded-xl p-2.5 flex items-center gap-2.5 ${i === 0 ? 'bg-brand-50 ring-1 ring-brand-100' : 'ring-1 ring-slate-100'}`}>
                   <div className="w-8 h-8 rounded-full bg-gradient-to-br from-brand-500 to-brand-700 text-white grid place-items-center text-xs font-bold shrink-0">{(b.student || '?').charAt(0)}</div>
-                  <div className="flex-1 min-w-0"><div className="text-[13px] font-bold truncate">{b.student} · {typeL(b.type)}</div></div>
+                  <div className="flex-1 min-w-0">
+                    <div className="text-[13px] font-bold truncate">{b.student} · {typeL(b.type)}</div>
+                    {b.script_title && <div className="text-[11px] text-brand-600 truncate font-medium">{b.script_title}</div>}
+                  </div>
+                  {b.id != null && (
+                    <Link
+                      to={b.script_id ? `/guiones?id=${b.script_id}` : `/guiones?booking=${b.id}${b.student_id ? `&student=${b.student_id}` : ''}`}
+                      className="text-[11px] font-bold bg-white ring-1 ring-slate-200 text-slate-700 hover:ring-brand-300 px-2.5 py-1 rounded-lg shrink-0"
+                    >
+                      {t('guiones.openBtn')}
+                    </Link>
+                  )}
                   {b.id != null
                     ? <Link to={`/aula/${b.id}`} className="text-[11px] font-bold bg-brand-600 text-white px-2.5 py-1 rounded-lg shrink-0">{t('panel.enter')}</Link>
                     : <ChevronRight className="w-4 h-4 text-slate-300 shrink-0" />}
@@ -289,6 +303,9 @@ function PrepModal({ prep, onClose }) {
                 <button onClick={() => setMode('finalize')} className="mt-4 w-full bg-brand-600 text-white text-sm font-bold rounded-xl py-3 flex items-center justify-center gap-2">
                   <Sparkles className="w-4 h-4" /> {t('panel.finalize')}
                 </button>
+                <Link to={`/guiones?student=${student.id}`} onClick={onClose} className="mt-2 w-full bg-indigo-50 text-indigo-700 ring-1 ring-indigo-200 text-sm font-bold rounded-xl py-2.5 flex items-center justify-center gap-2">
+                  <FileText className="w-4 h-4" /> {t('guiones.prepClassScript')}
+                </Link>
                 <Link to={`/estudio?student=${student.id}`} onClick={onClose} className="mt-2 w-full bg-brand-50 text-brand-700 ring-1 ring-brand-200 text-sm font-bold rounded-xl py-2.5 flex items-center justify-center gap-2">
                   <Brain className="w-4 h-4" /> {t('panel.openStudyMemory')}
                 </Link>

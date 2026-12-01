@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Boolean, ForeignKey, Text
+from sqlalchemy import Column, Integer, String, Boolean, ForeignKey, Text, LargeBinary
 from sqlalchemy.orm import relationship
 
 from .database import Base
@@ -173,3 +173,29 @@ class StudyQuizAttempt(Base):
     total = Column(Integer, nullable=False)
     answers_json = Column(Text, nullable=False, default="[]")
     completed_at = Column(String, nullable=False)
+
+
+class ClassScript(Base):
+    """Guion estructurado por clase (profesor privado + alumno compartible) e imagen única."""
+    __tablename__ = "class_scripts"
+    id = Column(Integer, primary_key=True)
+    student_id = Column(Integer, ForeignKey("users.id"), index=True, nullable=True)
+    booking_id = Column(Integer, ForeignKey("bookings.id"), index=True, nullable=True)
+    author_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    title = Column(String, nullable=False)
+    topic = Column(Text, nullable=False)
+    level = Column(String, nullable=False, default="A1")
+    duration_min = Column(Integer, nullable=False, default=50)
+    teacher_script_json = Column(Text, nullable=False, default="{}")
+    student_script_json = Column(Text, nullable=False, default="{}")
+    image_prompt = Column(Text, nullable=True)
+    image_bytes = Column(LargeBinary, nullable=True)
+    image_mime = Column(String, nullable=True)
+    image_source = Column(String, nullable=False, default="svg")  # gemini | svg
+    image_token = Column(String, unique=True, index=True, nullable=False)
+    share_with_student = Column(Boolean, nullable=False, default=False)
+    created_at = Column(String, nullable=False)
+    updated_at = Column(String, nullable=False)
+
+    student = relationship("User", foreign_keys=[student_id])
+    booking = relationship("Booking", foreign_keys=[booking_id])

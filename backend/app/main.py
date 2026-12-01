@@ -6,7 +6,7 @@ from sqlalchemy.exc import OperationalError
 
 from .database import Base, engine
 from .seed import run_seed, run_curriculum_seed
-from .routers import auth, catalog, bookings, admin, telegram, progress, study
+from .routers import auth, catalog, bookings, admin, telegram, progress, study, scripts
 
 app = FastAPI(title="Aula Francés API", version="0.2.0")
 
@@ -49,6 +49,7 @@ app.include_router(admin.router, prefix="/api")
 app.include_router(telegram.router, prefix="/api")
 app.include_router(progress.router, prefix="/api")
 app.include_router(study.router, prefix="/api")
+app.include_router(scripts.router, prefix="/api")
 
 
 @app.get("/api/health")

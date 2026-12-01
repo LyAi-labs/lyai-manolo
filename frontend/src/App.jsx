@@ -13,6 +13,7 @@ import Clases from './pages/Clases'
 import PrepDelf from './pages/PrepDelf'
 import Aula from './pages/Aula'
 import EstudioIA from './pages/EstudioIA'
+import GuionesClase from './pages/GuionesClase'
 
 export default function App() {
   return (
@@ -27,6 +28,7 @@ export default function App() {
         <Route element={<Layout />}>
           <Route path="/" element={<Home />} />
           <Route path="/clases" element={<Clases />} />
+          <Route path="/guiones" element={<GuionesClase />} />
           <Route path="/reservar" element={<Reservar />} />
           <Route path="/biblioteca" element={<Biblioteca />} />
           <Route path="/estudio" element={<EstudioIA />} />

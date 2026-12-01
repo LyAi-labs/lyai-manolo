@@ -17,6 +17,7 @@ const KIND_META = {
   report: { labelKey: 'estudio.kindReport', cls: 'bg-coral-50 text-coral-600', icon: Sparkles },
   lesson: { labelKey: 'estudio.kindLesson', cls: 'bg-emerald-50 text-emerald-700', icon: BookOpen },
   note: { labelKey: 'estudio.kindNote', cls: 'bg-gold-100 text-gold-700', icon: FileText },
+  script: { labelKey: 'estudio.kindScript', cls: 'bg-indigo-50 text-indigo-700', icon: FileText },
 }
 
 export default function EstudioIA() {

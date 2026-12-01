@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
-import { Home, CalendarDays, Library, User, Shield, LogOut, Radio, Award, TrendingUp, ArrowLeftRight, Brain } from 'lucide-react'
+import { Home, CalendarDays, Library, User, Shield, LogOut, Radio, Award, TrendingUp, ArrowLeftRight, Brain, FileText } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../auth/AuthContext'
 import { getWeeklyProgress } from '../lib/api'
@@ -12,6 +12,7 @@ const DOW = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']
 const nav = [
   { to: '/', label: 'nav.home', icon: Home, end: true },
   { to: '/clases', label: 'nav.clases', icon: Radio },
+  { to: '/guiones', label: 'nav.guiones', icon: FileText },
   { to: '/reservar', label: 'nav.reservar', icon: CalendarDays },
   { to: '/biblioteca', label: 'nav.biblioteca', icon: Library },
   { to: '/estudio', label: 'nav.estudio', icon: Brain, badge: 'soon.badge' },

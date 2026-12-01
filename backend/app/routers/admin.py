@@ -7,11 +7,12 @@ from fastapi import APIRouter, Depends, HTTPException, Body
 from sqlalchemy.orm import Session
 
 from ..database import get_db
-from ..models import Booking, User, Lesson, LessonProgress, ClassReport, TeacherSchedule
+from ..models import Booking, ClassScript, User, Lesson, LessonProgress, ClassReport, TeacherSchedule
 from ..auth import get_current_user, hash_password, is_effective_teacher
 from ..schemas import UserOut, StudentCreate, StudentCreated, FinalizeIn
 from ..gemini import generate_json
 from .catalog import ref_today, get_week_slots
+from .scripts import script_image_url
 
 router = APIRouter(tags=["admin"])
 
@@ -114,17 +115,27 @@ def today(admin: User = Depends(require_admin), db: Session = Depends(get_db)):
         .order_by(Booking.time)
         .all()
     )
-    return [
-        {
+    out = []
+    for b in rows:
+        sc = (
+            db.query(ClassScript)
+            .filter(ClassScript.booking_id == b.id)
+            .order_by(ClassScript.id.desc())
+            .first()
+        )
+        out.append({
             "id": b.id,
+            "student_id": b.user_id,
             "time": b.time,
             "student": b.user.name if b.user else None,
             "type": f"{b.class_type.name} {b.level or ''}".strip() if b.class_type else (b.level or ""),
             "status": b.status,
             "date": b.date,
-        }
-        for b in rows
-    ]
+            "script_id": sc.id if sc else None,
+            "script_title": sc.title if sc else None,
+            "image_url": script_image_url(sc) if sc else None,
+        })
+    return out
 
 
 @router.get("/admin/schedule")

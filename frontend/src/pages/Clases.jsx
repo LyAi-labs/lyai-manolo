@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import {
   History, CalendarPlus, Video, User, ArrowRight, Bookmark, Clock, MessageCircle, BookOpen,
-  MonitorPlay, CheckCircle2, CalendarX,
+  MonitorPlay, CheckCircle2, CalendarX, FileText,
 } from 'lucide-react'
 import { getBookings } from '../lib/api'
 import { localizeClassType } from '../i18n/labels'
@@ -108,14 +108,21 @@ export default function Clases() {
                 return (
                   <div key={b.id} className="flex items-center gap-4 p-4">
                     <div className="relative w-36 h-24 rounded-xl overflow-hidden shrink-0 hidden sm:block">
-                      <img src={TEACHER_PHOTO} alt="Manolo" className="w-full h-full object-cover object-top" />
+                      <img src={b.image_url || TEACHER_PHOTO} alt={b.script_title || 'Manolo'} className="w-full h-full object-cover object-top" />
                       {live && <span className="absolute top-2 left-2 text-[9px] font-bold bg-brand-600 text-white px-1.5 py-0.5 rounded-full flex items-center gap-1"><span className="w-1 h-1 rounded-full bg-white" /> {t('clases.live')}</span>}
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="text-[12px] font-semibold text-slate-400">{fmtWhen(b.when)}</div>
-                      <div className="text-[16px] font-bold text-slate-800 truncate">{ct(b.type)} {t('home.withManolo')}</div>
+                      <div className="text-[16px] font-bold text-slate-800 truncate">{b.script_title || `${ct(b.type)} ${t('home.withManolo')}`}</div>
                       <div className="text-[12px] text-slate-500 flex items-center gap-2 mt-0.5">{ct(b.type)} · {b.level} <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${tagColor(b.type)}`}>{ct(b.type)}</span></div>
-                      <div className="text-[11px] text-slate-400 mt-2 flex items-center gap-1.5"><User className="w-3.5 h-3.5" /> {t('clases.individual')}</div>
+                      <div className="text-[11px] text-slate-400 mt-2 flex items-center gap-3">
+                        <span className="flex items-center gap-1.5"><User className="w-3.5 h-3.5" /> {t('clases.individual')}</span>
+                        {b.script_id && (
+                          <Link to={`/guiones?id=${b.script_id}`} className="inline-flex items-center gap-1 text-brand-600 font-bold hover:underline">
+                            <FileText className="w-3 h-3" /> {t('guiones.openClassScript')}
+                          </Link>
+                        )}
+                      </div>
                     </div>
                     <div className="w-36 shrink-0 text-center hidden md:block">
                       {!past && (
@@ -164,11 +171,18 @@ export default function Clases() {
                 <span className="text-[10px] font-bold bg-coral-500 px-2 py-0.5 rounded-full flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" /> {isLive(featured.when) ? t('clases.live') : t('clases.next')}</span>
                 <Bookmark className="w-4 h-4 text-white/70" />
               </div>
-              <div className="rounded-xl overflow-hidden h-32 mb-3"><img src={TEACHER_PHOTO} alt="Manolo" className="w-full h-full object-cover object-top" /></div>
+              <div className="rounded-xl overflow-hidden h-32 mb-3"><img src={featured.image_url || TEACHER_PHOTO} alt={featured.script_title || 'Manolo'} className="w-full h-full object-cover object-top" /></div>
               <div className="text-[12px] text-brand-100">{fmtWhen(featured.when)}</div>
-              <div className="font-display text-[18px] font-bold leading-tight">{ct(featured.type)} {t('home.withManolo')}</div>
+              <div className="font-display text-[18px] font-bold leading-tight">{featured.script_title || `${ct(featured.type)} ${t('home.withManolo')}`}</div>
               <div className="text-[12px] text-brand-100 mb-3">{ct(featured.type)} · {featured.level}</div>
-              <Link to={`/aula/${featured.id}`} className="w-full h-10 rounded-xl bg-white text-brand-700 font-bold text-[13px] flex items-center justify-center gap-2"><Video className="w-4 h-4" /> {t('clases.enter')}</Link>
+              <div className="space-y-2">
+                <Link to={`/aula/${featured.id}`} className="w-full h-10 rounded-xl bg-white text-brand-700 font-bold text-[13px] flex items-center justify-center gap-2"><Video className="w-4 h-4" /> {t('clases.enter')}</Link>
+                {featured.script_id && (
+                  <Link to={`/guiones?id=${featured.script_id}`} className="w-full h-9 rounded-xl bg-white/15 hover:bg-white/25 text-white font-semibold text-[12px] flex items-center justify-center gap-1.5">
+                    <FileText className="w-3.5 h-3.5" /> {t('guiones.openClassScript')}
+                  </Link>
+                )}
+              </div>
             </div>
           )}
 

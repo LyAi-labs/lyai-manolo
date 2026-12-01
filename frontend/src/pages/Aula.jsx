@@ -4,14 +4,15 @@ import {
   PhoneOff, Mic, MicOff, Video, Hand, Camera, Circle,
   Volume2, BookOpen, SquareStack, PenTool, MonitorUp, MonitorOff, Columns2,
   Clock, Users, X, Brain, Save, Check, MessageSquare, StickyNote, Activity, Lock,
-  PanelLeft, ThumbsUp, Smile,
+  PanelLeft, ThumbsUp, Smile, FileText, Eye,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
-  getAula, getAulaWsTicket, getSessionNotes, saveSessionNotes, getStudyMemory,
+  getAula, getAulaWsTicket, getSessionNotes, saveSessionNotes, getStudyMemory, getScripts,
 } from '../lib/api'
 import { useAuth } from '../auth/AuthContext'
 import AulaVideo from '../components/AulaVideo'
+import { TeacherScriptView, StudentScriptView } from '../components/ClassScriptContent'
 
 const AulaBoard = lazy(() => import('../components/AulaBoard'))
 const AulaChat = lazy(() => import('../components/AulaChat'))
@@ -103,6 +104,9 @@ export default function Aula() {
 
   const [reactions, setReactions] = useState([])
   const [panelOpen, setPanelOpen] = useState(false)
+  const [scriptOpen, setScriptOpen] = useState(false)
+  const [scriptDrawerTab, setScriptDrawerTab] = useState('teacher')
+  const [classScript, setClassScript] = useState(null)
   const [recording, setRecording] = useState(false)
 
   const reactId = useRef(0)
@@ -133,6 +137,21 @@ export default function Aula() {
             if (!cancelled) setMemorySources(m.sources || [])
           }).catch(() => {})
         }
+        const scriptParams = aulaInfo.booking_id
+          ? { booking_id: aulaInfo.booking_id }
+          : (aulaInfo.student_id ? { student_id: aulaInfo.student_id } : {})
+        getScripts(scriptParams)
+          .then((list) => {
+            if (cancelled) return
+            if (list && list.length > 0) {
+              setClassScript(list[0])
+            } else if (meTeacher && aulaInfo.booking_id && aulaInfo.student_id) {
+              getScripts({ student_id: aulaInfo.student_id }).then((l2) => {
+                if (!cancelled && l2?.length) setClassScript(l2[0])
+              }).catch(() => {})
+            }
+          })
+          .catch(() => {})
       })
       .catch((e) => {
         if (!cancelled) setAccessError(e.message || 'Sin acceso al aula')
@@ -335,6 +354,19 @@ export default function Aula() {
         </div>
 
         <div className="flex items-center gap-2 shrink-0 ml-auto">
+          {(meTeacher || classScript) && (
+            <button
+              onClick={() => setScriptOpen((v) => !v)}
+              className={`text-[12px] font-bold px-2.5 py-1.5 rounded-lg ring-1 flex items-center gap-1.5 transition-colors ${
+                scriptOpen
+                  ? 'bg-brand-600 text-white ring-brand-600'
+                  : 'bg-brand-50 text-brand-700 ring-brand-200 hover:bg-brand-100'
+              }`}
+            >
+              <FileText className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">{t('guiones.openBtn')}</span>
+            </button>
+          )}
           <span className={`hidden md:flex items-center gap-1.5 pl-0.5 pr-2 py-0.5 rounded-full ring-1 ${meTeacher ? 'bg-coral-50 ring-coral-200' : 'bg-brand-50 ring-brand-100'}`}>
             <span className={`w-6 h-6 rounded-full text-white grid place-items-center text-[10px] font-black ${meTeacher ? 'bg-gradient-to-br from-coral-500 to-coral-700' : 'bg-gradient-to-br from-brand-500 to-brand-700'}`}>
               {user?.name?.charAt(0) || '?'}
@@ -384,6 +416,11 @@ export default function Aula() {
             <Link to={data?.student_id ? `/estudio?student=${data.student_id}` : '/estudio'} target="_blank" rel="noreferrer" className="w-full text-left flex items-center gap-2 px-2.5 py-2 rounded-lg text-[12.5px] text-brand-600 hover:bg-brand-50 font-semibold">
               <BookOpen className="w-4 h-4" /> {t('aula.openStudio')}
             </Link>
+            {(meTeacher || classScript) && (
+              <button onClick={() => setScriptOpen(true)} className="w-full text-left flex items-center gap-2 px-2.5 py-2 rounded-lg text-[12.5px] text-indigo-700 hover:bg-indigo-50 font-semibold">
+                <FileText className="w-4 h-4" /> {t('guiones.drawerTitle')}
+              </button>
+            )}
           </aside>
         )}
 
@@ -637,6 +674,93 @@ export default function Aula() {
                   </div>
                 </button>
               ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Cajón lateral de Guion de clase (sin reducir la zona interactiva común) */}
+      {scriptOpen && (
+        <div className="fixed inset-0 z-50 bg-black/35 flex justify-end" onClick={() => setScriptOpen(false)}>
+          <div className="w-full max-w-lg bg-slate-50 h-full shadow-2xl border-l border-slate-200 flex flex-col" onClick={(e) => e.stopPropagation()}>
+            <div className="px-4 py-3 bg-white border-b border-slate-200 flex items-center justify-between gap-2 shrink-0">
+              <div className="font-display font-bold text-[16px] text-slate-900 flex items-center gap-2 truncate">
+                <FileText className="w-4 h-4 text-brand-600 shrink-0" />
+                <span className="truncate">{classScript?.title || t('guiones.drawerTitle')}</span>
+              </div>
+              <button onClick={() => setScriptOpen(false)} className="text-slate-400 hover:text-slate-700 p-1">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-4 space-y-4">
+              {classScript ? (
+                <>
+                  {classScript.image_url && (
+                    <div className="rounded-2xl overflow-hidden ring-1 ring-slate-200 bg-white">
+                      <img src={classScript.image_url} alt={classScript.title} className="w-full h-36 object-cover bg-slate-900" />
+                      <div className="px-3 py-2 flex items-center justify-between gap-2 text-[11px] text-slate-500">
+                        <span className="font-bold text-brand-700 bg-brand-50 px-2 py-0.5 rounded-full">
+                          {classScript.level} · {classScript.duration_min} min
+                        </span>
+                        <span className="truncate">{classScript.topic}</span>
+                      </div>
+                    </div>
+                  )}
+
+                  {meTeacher && (
+                    <div className="flex gap-1.5 p-1 rounded-xl bg-slate-200/70">
+                      <button
+                        onClick={() => setScriptDrawerTab('teacher')}
+                        className={`flex-1 py-1.5 rounded-lg text-[12px] font-bold flex items-center justify-center gap-1.5 ${
+                          scriptDrawerTab === 'teacher' ? 'bg-coral-600 text-white' : 'text-slate-600'
+                        }`}
+                      >
+                        <Lock className="w-3.5 h-3.5" /> {t('guiones.tabTeacher')}
+                      </button>
+                      <button
+                        onClick={() => setScriptDrawerTab('student')}
+                        className={`flex-1 py-1.5 rounded-lg text-[12px] font-bold flex items-center justify-center gap-1.5 ${
+                          scriptDrawerTab === 'student' ? 'bg-brand-600 text-white' : 'text-slate-600'
+                        }`}
+                      >
+                        <Eye className="w-3.5 h-3.5" /> {t('guiones.tabStudent')}
+                      </button>
+                    </div>
+                  )}
+
+                  {meTeacher && scriptDrawerTab === 'teacher' ? (
+                    <TeacherScriptView script={classScript} />
+                  ) : (
+                    <StudentScriptView script={classScript} />
+                  )}
+
+                  {meTeacher && (
+                    <Link
+                      to={`/guiones?id=${classScript.id}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="block w-full text-center py-2.5 rounded-xl ring-1 ring-slate-200 bg-white text-[12.5px] font-bold text-brand-700 hover:bg-brand-50"
+                    >
+                      {t('guiones.editBtn')} →
+                    </Link>
+                  )}
+                </>
+              ) : (
+                <div className="rounded-2xl bg-white ring-1 ring-slate-200 p-6 text-center space-y-3">
+                  <div className="text-sm font-semibold text-slate-600">{t('guiones.noAulaScript')}</div>
+                  {meTeacher && (
+                    <Link
+                      to={`/guiones?${data?.booking_id ? `booking=${data.booking_id}&` : ''}${data?.student_id ? `student=${data.student_id}` : ''}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-brand-600 text-white text-[12.5px] font-bold"
+                    >
+                      <FileText className="w-4 h-4" /> {t('guiones.goCreateScript')}
+                    </Link>
+                  )}
+                </div>
+              )}
             </div>
           </div>
         </div>

@@ -134,3 +134,19 @@ export const generateStudyQuiz = (payload) => post('/study/quizzes/generate', pa
 export const submitQuizAttempt = (quizId, answers) => post(`/study/quizzes/${quizId}/attempt`, { answers })
 export const getDelfStats = (studentId) => get('/study/delf/stats' + (studentId ? `?student_id=${studentId}` : ''))
 export const generateDelfQuiz = (payload) => post('/study/delf/generate', payload)
+
+// Guiones de clase (profesor privado + alumno compartible) e imagen única
+export const getScriptBookings = () => get('/scripts/bookings')
+export const getScripts = (params = {}) => {
+  const qs = new URLSearchParams()
+  if (params.student_id) qs.set('student_id', params.student_id)
+  if (params.booking_id) qs.set('booking_id', params.booking_id)
+  const q = qs.toString()
+  return get('/scripts' + (q ? `?${q}` : ''))
+}
+export const getScript = (id) => get(`/scripts/${id}`)
+export const generateScript = (payload) => post('/scripts/generate', payload)
+export const updateScript = (id, payload) => patch(`/scripts/${id}`, payload)
+export const deleteScript = (id) => del(`/scripts/${id}`)
+export const regenerateScriptImage = (id, payload = {}) => post(`/scripts/${id}/regenerate-image`, payload)
+export const sendScriptToMemory = (id) => post(`/scripts/${id}/send-to-memory`, {})

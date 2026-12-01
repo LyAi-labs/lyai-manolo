@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
-  CalendarPlus, Video, BookOpen, X, Bell, ArrowRight, Radio, Library, Award, TrendingUp, Quote,
+  CalendarPlus, Video, BookOpen, X, Bell, ArrowRight, Radio, Library, Award, TrendingUp, Quote, FileText,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../auth/AuthContext'
@@ -105,12 +105,19 @@ export default function Home() {
             <>
               <div className="text-[11px] font-bold tracking-wide text-brand-200 flex items-center gap-1.5"><Radio className="w-3.5 h-3.5 text-coral-300" />{t('home.proximaClase')} · {whenLabel(next.when)}</div>
               <div className="font-display text-2xl lg:text-[27px] font-bold mt-2 leading-tight">
-                {ct(next.b.type)} {t('home.withManolo')}<br />
+                {next.b.script_title || `${ct(next.b.type)} ${t('home.withManolo')}`}<br />
                 <span>{cdText(next.when).prefix} <span className="text-coral-200">{cdText(next.when).body}</span></span>
               </div>
-              <Link to={`/aula/${next.b.id}`} className="mt-5 inline-flex items-center gap-2 bg-white text-brand-700 text-[13px] font-bold rounded-xl px-5 py-3 shadow-lg">
-                <Video className="w-4 h-4" />{t('common.enterAula')}
-              </Link>
+              <div className="mt-5 flex flex-wrap items-center gap-2.5">
+                <Link to={`/aula/${next.b.id}`} className="inline-flex items-center gap-2 bg-white text-brand-700 text-[13px] font-bold rounded-xl px-5 py-3 shadow-lg">
+                  <Video className="w-4 h-4" />{t('common.enterAula')}
+                </Link>
+                {next.b.script_id && (
+                  <Link to={`/guiones?id=${next.b.script_id}`} className="inline-flex items-center gap-2 bg-white/15 hover:bg-white/25 ring-1 ring-white/25 text-white text-[12.5px] font-bold rounded-xl px-4 py-3">
+                    <FileText className="w-4 h-4" />{t('guiones.openClassScript')}
+                  </Link>
+                )}
+              </div>
             </>
           ) : (
             <>
@@ -123,11 +130,17 @@ export default function Home() {
             </>
           )}
         </div>
-        {/* foto Manolo */}
-        <div className="relative w-[220px] shrink-0 hidden md:block self-end">
-          <img src={TEACHER_PHOTO} alt="Manolo" className="absolute bottom-0 right-0 h-[210px] w-full object-cover object-top rounded-tl-[2rem]"
-            style={{ maskImage: 'linear-gradient(to right, transparent, #000 24%)', WebkitMaskImage: 'linear-gradient(to right, transparent, #000 24%)' }} />
-        </div>
+        {/* portada única de la clase o foto Manolo */}
+        {next?.b?.image_url ? (
+          <div className="relative w-[220px] shrink-0 hidden md:flex items-center p-4 z-10">
+            <img src={next.b.image_url} alt={next.b.script_title || 'Clase'} className="w-full h-[155px] object-cover rounded-2xl ring-2 ring-white/25 shadow-lg" />
+          </div>
+        ) : (
+          <div className="relative w-[220px] shrink-0 hidden md:block self-end">
+            <img src={TEACHER_PHOTO} alt="Manolo" className="absolute bottom-0 right-0 h-[210px] w-full object-cover object-top rounded-tl-[2rem]"
+              style={{ maskImage: 'linear-gradient(to right, transparent, #000 24%)', WebkitMaskImage: 'linear-gradient(to right, transparent, #000 24%)' }} />
+          </div>
+        )}
         {/* cita */}
         <div className="relative w-[270px] shrink-0 hidden lg:flex items-center p-5 z-10">
           <div className="rounded-2xl bg-white/12 backdrop-blur ring-1 ring-white/20 p-5">
