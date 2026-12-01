@@ -360,7 +360,7 @@ class QuizGenerateIn(BaseModel):
 
 class GeneratedQuestion(BaseModel):
     type: Literal["mcq", "fill"] = "mcq"
-    prompt: str = Field(..., min_length=4, max_length=500)
+    prompt: str = Field(..., min_length=4, max_length=1200)
     options: list[str] = Field(default_factory=list)
     correct_index: Optional[int] = None
     accepted_answers: list[str] = Field(default_factory=list)
@@ -425,6 +425,36 @@ def list_quizzes(
         )
         out.append(_serialize_quiz(q, atts))
     return out
+
+
+def _clean_questions(validated: GeneratedQuizPayload, default_labels: list[str]) -> list[dict]:
+    clean_questions = []
+    for idx, q in enumerate(validated.questions, 1):
+        qd = q.model_dump()
+        qd["id"] = idx
+        if qd["type"] == "mcq":
+            opts = [str(o).strip() for o in qd["options"] if str(o).strip()][:4]
+            if len(opts) < 2:
+                continue
+            ci = qd["correct_index"] if isinstance(qd["correct_index"], int) else 0
+            qd["options"] = opts
+            qd["correct_index"] = max(0, min(ci, len(opts) - 1))
+            qd["accepted_answers"] = []
+        else:
+            acc = [str(a).strip() for a in qd["accepted_answers"] if str(a).strip()]
+            if not acc and qd["options"]:
+                acc = [qd["options"][0]]
+            if not acc:
+                continue
+            qd["accepted_answers"] = acc
+            qd["options"] = []
+            qd["correct_index"] = None
+        if not qd["source_label"] and default_labels:
+            qd["source_label"] = default_labels[0]
+        clean_questions.append(qd)
+    if not clean_questions:
+        raise HTTPException(status_code=502, detail="La IA devolvió un cuestionario vacío")
+    return clean_questions
 
 
 @router.post("/study/quizzes/generate")
@@ -500,33 +530,7 @@ def generate_quiz(
     except Exception as e:
         raise HTTPException(status_code=502, detail=f"No se pudo generar el cuestionario IA: {str(e)[:140]}")
 
-    clean_questions = []
-    for idx, q in enumerate(validated.questions, 1):
-        qd = q.model_dump()
-        qd["id"] = idx
-        if qd["type"] == "mcq":
-            opts = [str(o).strip() for o in qd["options"] if str(o).strip()][:4]
-            if len(opts) < 2:
-                continue
-            ci = qd["correct_index"] if isinstance(qd["correct_index"], int) else 0
-            qd["options"] = opts
-            qd["correct_index"] = max(0, min(ci, len(opts) - 1))
-            qd["accepted_answers"] = []
-        else:
-            acc = [str(a).strip() for a in qd["accepted_answers"] if str(a).strip()]
-            if not acc and qd["options"]:
-                acc = [qd["options"][0]]
-            if not acc:
-                continue
-            qd["accepted_answers"] = acc
-            qd["options"] = []
-            qd["correct_index"] = None
-        if not qd["source_label"] and used_labels:
-            qd["source_label"] = used_labels[0]
-        clean_questions.append(qd)
-
-    if not clean_questions:
-        raise HTTPException(status_code=502, detail="La IA devolvió un cuestionario vacío")
+    clean_questions = _clean_questions(validated, used_labels)
 
     row = StudyQuiz(
         student_id=student.id,
@@ -613,3 +617,113 @@ def submit_quiz_attempt(
         "pct": round(score / total * 100) if total else 0,
         "results": results,
     }
+
+
+# --- 4. Simulacros reales DELF A1–B2 ----------------------------------------
+
+class DelfGenerateIn(BaseModel):
+    level: Literal["A1", "A2", "B1", "B2"] = "A1"
+    skill: Literal["oral_comp", "written_comp", "written_prod", "oral_prod", "mix"] = "written_comp"
+    count: int = Field(default=5, ge=3, le=8)
+    student_id: Optional[int] = None
+
+
+DELF_SKILL_PROMPTS = {
+    "oral_comp": "Compréhension de l'oral: incluye en el enunciado de cada pregunta una breve transcripción realista en francés (diálogo corto, anuncio o mensaje telefónico) seguida de la pregunta de comprensión.",
+    "written_comp": "Compréhension des écrits: incluye en el enunciado un breve documento realista en francés (aviso, correo, cartel o nota) adaptado al nivel seguido de la pregunta.",
+    "written_prod": "Production écrite: preguntas prácticas de completar frases, conectores, fórmulas de cortesía o redacción corta en francés típicas de la prueba escrita.",
+    "oral_prod": "Production orale: situaciones prácticas de entrevista dirigida, intercambio o defensa de opinión (qué responderías en francés en cada caso).",
+    "mix": "Simulacro mixto equilibrado de las 4 pruebas oficiales DELF (comprensión y expresión oral/escrita).",
+}
+
+
+@router.get("/study/delf/stats")
+def delf_stats(
+    student_id: Optional[int] = None,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    student = _resolve_target_student(user, student_id, db)
+    rows = (
+        db.query(StudyQuiz)
+        .filter(StudyQuiz.student_id == student.id, StudyQuiz.title.like("[DELF %"))
+        .order_by(StudyQuiz.id.desc())
+        .limit(20)
+        .all()
+    )
+    quizzes = []
+    completed_count = 0
+    for q in rows:
+        atts = (
+            db.query(StudyQuizAttempt)
+            .filter_by(quiz_id=q.id)
+            .order_by(StudyQuizAttempt.id.desc())
+            .all()
+        )
+        if atts:
+            completed_count += 1
+        quizzes.append(_serialize_quiz(q, atts))
+    return {
+        "completed_count": completed_count,
+        "total_generated": len(quizzes),
+        "quizzes": quizzes,
+    }
+
+
+@router.post("/study/delf/generate")
+def generate_delf_quiz(
+    data: DelfGenerateIn,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    student = _resolve_target_student(user, data.student_id, db)
+    skill_desc = DELF_SKILL_PROMPTS[data.skill]
+    skill_label = {
+        "oral_comp": "Compréhension de l'oral",
+        "written_comp": "Compréhension des écrits",
+        "written_prod": "Production écrite",
+        "oral_prod": "Production orale",
+        "mix": "Simulacro completo",
+    }[data.skill]
+
+    prompt = (
+        f"Eres preparador oficial de exámenes DELF (France Éducation international) nivel {data.level}.\n"
+        f"Genera un simulacro práctico de {data.count} preguntas centrado en: {skill_desc}\n"
+        "REGLAS:\n"
+        f"1. Nivel estricto CEFR {data.level}.\n"
+        "2. Usa type=\"mcq\" (4 opciones distintas y correct_index 0..3) en comprensión y situaciones orales, o type=\"fill\" (accepted_answers) en producción escrita si encaja.\n"
+        "3. Pregunta/consigna clara en español con el texto/estímulo en francés natural; hint (pista breve) y explanation (explicación pedagógica en español).\n"
+        f"4. source_label debe ser exactamente \"DELF {data.level} · {skill_label}\".\n"
+        "5. Devuelve SOLO JSON válido con esta forma:\n"
+        '{"title": "[DELF ' + data.level + '] ' + skill_label + '", "questions": ['
+        '{"type": "mcq", "prompt": "...", "options": ["...", "...", "...", "..."], "correct_index": 0, '
+        '"accepted_answers": [], "hint": "...", "explanation": "...", "source_label": "DELF ' + data.level + ' · ' + skill_label + '"}'
+        "]}"
+    )
+
+    try:
+        raw = generate_json(prompt, timeout=25)
+        validated = GeneratedQuizPayload.model_validate(raw)
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=f"No se pudo generar el simulacro DELF: {str(e)[:140]}")
+
+    source_lbl = f"DELF {data.level} · {skill_label}"
+    clean_questions = _clean_questions(validated, [source_lbl])
+    title = validated.title.strip()
+    if not title.startswith("[DELF"):
+        title = f"[DELF {data.level}] {title}"
+
+    row = StudyQuiz(
+        student_id=student.id,
+        created_by=user.id,
+        title=title[:155],
+        level=data.level,
+        difficulty="nivel",
+        source_labels=json.dumps([source_lbl], ensure_ascii=False),
+        questions_json=json.dumps(clean_questions, ensure_ascii=False),
+        created_at=datetime.utcnow().isoformat(),
+    )
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+    return _serialize_quiz(row, [])

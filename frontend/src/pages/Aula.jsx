@@ -1,9 +1,10 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import {
-  PhoneOff, Mic, MicOff, Video, VideoOff, Hand, Camera, Circle,
+  PhoneOff, Mic, MicOff, Video, Hand, Camera, Circle,
   Volume2, BookOpen, SquareStack, PenTool, MonitorUp, MonitorOff, Columns2,
   Clock, Users, X, Brain, Save, Check, MessageSquare, StickyNote, Activity, Lock,
+  PanelLeft, ThumbsUp, Smile,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -78,6 +79,8 @@ export default function Aula() {
   const [iceServers, setIceServers] = useState([])
   const [accessError, setAccessError] = useState('')
 
+  // Sidebar izquierdo colapsado por defecto para dar máxima amplitud a la zona interactiva común.
+  const [leftNavOpen, setLeftNavOpen] = useState(false)
   const [scene, setScene] = useState(2) // ORBITA · Build
   const [stageMode, setStageMode] = useState('board') // board | screen | split
   const [mobileView, setMobileView] = useState('board') // board | video | chat
@@ -87,12 +90,10 @@ export default function Aula() {
   const [camOff, setCamOff] = useState(false)
   const [handUp, setHandUp] = useState(false)
 
-  // Streams de ventana PC compartida (local o remota)
   const [localScreen, setLocalScreen] = useState(null)
   const [remoteScreen, setRemoteScreen] = useState(null)
   const activeScreen = localScreen || remoteScreen
 
-  // Panel derecho: chat | notes | memory | activity
   const [tab, setTab] = useState('chat')
   const [sharedNotes, setSharedNotes] = useState('')
   const [privateNotes, setPrivateNotes] = useState('')
@@ -114,7 +115,6 @@ export default function Aula() {
   const onChatReady = useCallback((h) => { chatApi.current = h }, [])
   const onVideoReady = useCallback((h) => { videoApi.current = h }, [])
 
-  // Cargar datos del aula + emitir ws-ticket efímero (60 s)
   useEffect(() => {
     let cancelled = false
     setAccessError('')
@@ -149,13 +149,11 @@ export default function Aula() {
     return () => { cancelled = true }
   }, [roomKey, meTeacher])
 
-  // Cronómetro
   useEffect(() => {
     const iv = setInterval(() => setElapsed((s) => s + 1), 1000)
     return () => clearInterval(iv)
   }, [])
 
-  // Al iniciar/detener pantalla compartida, cambiar automáticamente el modo de escenario
   useEffect(() => {
     if (activeScreen && stageMode === 'board') {
       setStageMode('split')
@@ -165,15 +163,15 @@ export default function Aula() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeScreen])
 
-  // Refrescar Excalidraw cuando vuelve a ser visible (revisión B-5: nunca usar display:none)
+  // Refrescar Excalidraw cuando cambia el tamaño del escenario o visibilidad (revisión B-5)
   useEffect(() => {
     const visibleDesktop = stageMode !== 'screen'
     const visibleMobile = mobileView === 'board'
     if (visibleDesktop || visibleMobile) {
-      const tm = setTimeout(() => boardApi.current?.refresh?.(), 120)
+      const tm = setTimeout(() => boardApi.current?.refresh?.(), 140)
       return () => clearTimeout(tm)
     }
-  }, [stageMode, mobileView])
+  }, [stageMode, mobileView, leftNavOpen])
 
   const scenesRaw = t('aula.scenes', { returnObjects: true })
   const scenes = Array.isArray(scenesRaw) ? scenesRaw : []
@@ -195,7 +193,6 @@ export default function Aula() {
     })
   }
 
-  // Captura nativa de la pizarra Excalidraw (reemplaza captureLargeVideoScreenshot de Jitsi)
   const captureBoard = () => {
     const dataURL = boardApi.current?.exportPng?.()
     if (!dataURL) return
@@ -268,130 +265,131 @@ export default function Aula() {
   const exitTo = meTeacher ? '/profe' : '/panel'
 
   return (
-    <div className="h-[100dvh] flex flex-col bg-slate-100 text-slate-800 overflow-hidden">
+    <div className="h-[100dvh] flex flex-col bg-slate-50 text-slate-800 overflow-hidden">
       <style>{`@keyframes floatUp{0%{opacity:0;transform:translateY(10px) scale(.6)}15%{opacity:1}100%{opacity:0;transform:translateY(-120px) scale(1.3)}}`}</style>
 
-      {/* ===== FILA SUPERIOR: logo SVG + header ===== */}
-      <div className="flex shrink-0">
-        <div className="hidden lg:flex w-52 shrink-0 bg-slate-900 text-white items-center gap-2.5 px-4 py-2">
-          <svg width="26" height="28" viewBox="0 0 40 44" fill="none" className="shrink-0">
-            <path d="M7 37 L20 7 L33 37" stroke="#818CF8" strokeWidth="4.8" strokeLinecap="round" strokeLinejoin="round" />
-            <path d="M13 27 H27" stroke="#818CF8" strokeWidth="4.8" strokeLinecap="round" />
-            <circle cx="20" cy="7" r="3.4" fill="#fb7185" />
+      {/* ===== CABECERA UNIFICADA (clara, compacta, maximiza zona común) ===== */}
+      <header className="bg-white border-b border-slate-200 flex items-center gap-2 lg:gap-3 px-3 lg:px-4 py-1.5 shrink-0 min-w-0">
+        <button
+          onClick={() => setLeftNavOpen((v) => !v)}
+          title={t('aula.toggleSidebar')}
+          className={`hidden lg:grid w-8 h-8 rounded-lg place-items-center ring-1 transition-colors shrink-0 ${
+            leftNavOpen ? 'bg-brand-50 text-brand-700 ring-brand-200' : 'bg-white text-slate-500 ring-slate-200 hover:bg-slate-50'
+          }`}
+        >
+          <PanelLeft className="w-4 h-4" />
+        </button>
+
+        <div className="hidden sm:flex items-center gap-2 pr-2 border-r border-slate-200/80 shrink-0">
+          <svg width="24" height="26" viewBox="0 0 40 44" fill="none" className="shrink-0">
+            <path d="M7 37 L20 7 L33 37" stroke="#4F46E5" strokeWidth="4.8" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M13 27 H27" stroke="#4F46E5" strokeWidth="4.8" strokeLinecap="round" />
+            <circle cx="20" cy="7" r="3.4" fill="#f43f5e" />
           </svg>
-          <div className="leading-tight">
-            <div className="font-black text-[15px] tracking-tight">Aula Francés</div>
-            <div className="text-[10px] text-slate-400">{t('aula.brandSub')}</div>
+          <span className="font-extrabold text-[13.5px] text-brand-700 tracking-tight">Aula Francés</span>
+        </div>
+
+        <div className="min-w-0 max-w-[180px] lg:max-w-[230px]">
+          <div className="text-[13px] font-extrabold text-slate-900 truncate">{data?.title || t('aula.unitTitle')}</div>
+          <div className="text-[10.5px] text-slate-500 truncate hidden md:block">
+            <b className="font-semibold text-slate-700">{t('aula.objectiveLabel')}</b> {goal}
           </div>
         </div>
 
-        <header className="flex-1 bg-white border-b border-slate-200 flex items-center gap-2 lg:gap-4 px-3 lg:px-4 py-2 min-w-0">
-          <div className="min-w-0 max-w-[200px] lg:max-w-xs">
-            <div className="text-[13.5px] font-black text-slate-900 truncate">{data?.title || t('aula.unitTitle')}</div>
-            <div className="text-[10.5px] text-slate-500 truncate hidden sm:block">
-              <b className="font-semibold">{t('aula.objectiveLabel')}</b> {goal}
-            </div>
-          </div>
+        {/* Selector de escenario central: Pizarra | Dividida 50/50 | Ventana PC */}
+        <div className="hidden lg:flex items-center bg-slate-100 p-0.5 rounded-xl gap-0.5 shrink-0">
+          {[
+            ['board', PenTool, t('aula.modeBoard')],
+            ['split', Columns2, t('aula.modeSplit')],
+            ['screen', MonitorUp, t('aula.modeScreen')],
+          ].map(([m, Icon, label]) => (
+            <button
+              key={m}
+              onClick={() => setStageMode(m)}
+              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11.5px] font-bold transition-colors ${
+                stageMode === m ? 'bg-white text-brand-700 shadow-sm' : 'text-slate-500 hover:text-slate-700'
+              }`}
+            >
+              <Icon className="w-3.5 h-3.5" />
+              {label}
+              {m !== 'board' && activeScreen && <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />}
+            </button>
+          ))}
+        </div>
 
-          {/* Selector de escenario central (escritorio): Pizarra | Ventana PC | Dividida 50/50 */}
-          <div className="hidden lg:flex items-center bg-slate-100 p-0.5 rounded-xl gap-0.5 shrink-0">
-            {[
-              ['board', PenTool, t('aula.modeBoard')],
-              ['split', Columns2, t('aula.modeSplit')],
-              ['screen', MonitorUp, t('aula.modeScreen')],
-            ].map(([m, Icon, label]) => (
-              <button
-                key={m}
-                onClick={() => setStageMode(m)}
-                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-colors ${
-                  stageMode === m ? 'bg-white text-brand-700 shadow-sm' : 'text-slate-500 hover:text-slate-700'
-                }`}
-              >
-                <Icon className="w-3.5 h-3.5" />
-                {label}
-                {m !== 'board' && activeScreen && <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />}
-              </button>
+        {/* ORBITA stepper compacto */}
+        <div className="hidden xl:flex flex-1 items-center justify-center">
+          <div className="flex items-center">
+            {scenes.map((s, i) => (
+              <div key={i} className="flex items-center">
+                <button onClick={() => setScene(i)} className="flex flex-col items-center gap-0.5 px-0.5" title={s.goal}>
+                  <span className={`w-6 h-6 rounded-full grid place-items-center text-[10px] font-bold ring-1 transition-colors ${
+                    i === scene ? 'bg-brand-600 text-white ring-brand-600' : i < scene ? 'bg-brand-50 text-brand-600 ring-brand-200' : 'bg-white text-slate-400 ring-slate-200'
+                  }`}>{s.title.charAt(0)}</span>
+                  <span className={`text-[8.5px] ${i === scene ? 'text-brand-700 font-semibold' : 'text-slate-400'}`}>{s.title}</span>
+                </button>
+                {i < scenes.length - 1 && <span className={`w-3.5 h-px mb-3 ${i < scene ? 'bg-brand-300' : 'bg-slate-200'}`} />}
+              </div>
             ))}
           </div>
+        </div>
 
-          {/* ORBITA stepper compacto */}
-          <div className="hidden xl:flex flex-1 items-center justify-center">
-            <div className="flex items-center">
-              {scenes.map((s, i) => (
-                <div key={i} className="flex items-center">
-                  <button onClick={() => setScene(i)} className="flex flex-col items-center gap-0.5 px-0.5">
-                    <span className={`w-6 h-6 rounded-full grid place-items-center text-[10px] font-bold ring-1 transition-colors ${
-                      i === scene ? 'bg-brand-600 text-white ring-brand-600' : i < scene ? 'bg-brand-50 text-brand-600 ring-brand-200' : 'bg-white text-slate-400 ring-slate-200'
-                    }`}>{s.title.charAt(0)}</span>
-                    <span className={`text-[8.5px] ${i === scene ? 'text-brand-700 font-semibold' : 'text-slate-400'}`}>{s.title}</span>
-                  </button>
-                  {i < scenes.length - 1 && <span className={`w-4 h-px mb-3 ${i < scene ? 'bg-brand-300' : 'bg-slate-200'}`} />}
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0 ml-auto">
-            <span className={`hidden md:flex items-center gap-1.5 pl-0.5 pr-2 py-0.5 rounded-full ring-1 ${meTeacher ? 'bg-coral-50 ring-coral-200' : 'bg-brand-50 ring-brand-100'}`}>
-              <span className={`w-6 h-6 rounded-full text-white grid place-items-center text-[10px] font-black ${meTeacher ? 'bg-gradient-to-br from-coral-500 to-coral-700' : 'bg-gradient-to-br from-brand-500 to-brand-700'}`}>
-                {user?.name?.charAt(0) || '?'}
-              </span>
-              <span className="leading-none text-left">
-                <span className={`block text-[10px] font-bold ${meTeacher ? 'text-coral-700' : 'text-brand-700'}`}>{user?.name || '—'}</span>
-                <span className={`text-[8px] font-bold ${meTeacher ? 'text-coral-500' : 'text-brand-500'}`}>{(meTeacher ? t('role.teacher') : t('role.student')).toUpperCase()}</span>
-              </span>
+        <div className="flex items-center gap-2 shrink-0 ml-auto">
+          <span className={`hidden md:flex items-center gap-1.5 pl-0.5 pr-2 py-0.5 rounded-full ring-1 ${meTeacher ? 'bg-coral-50 ring-coral-200' : 'bg-brand-50 ring-brand-100'}`}>
+            <span className={`w-6 h-6 rounded-full text-white grid place-items-center text-[10px] font-black ${meTeacher ? 'bg-gradient-to-br from-coral-500 to-coral-700' : 'bg-gradient-to-br from-brand-500 to-brand-700'}`}>
+              {user?.name?.charAt(0) || '?'}
             </span>
-            <div className="hidden sm:block text-right leading-tight">
-              <div className="text-[11.5px] font-mono text-slate-700 flex items-center gap-1 justify-end"><Clock className="w-3.5 h-3.5" />{mmss(elapsed)}</div>
-              <div className="text-[8.5px] text-slate-400">{t('aula.classTime')}</div>
-            </div>
-            <span className="text-[11px] font-bold text-coral-600 flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-coral-500 animate-pulse" />{t('aula.live')}</span>
-            <span className="hidden sm:flex text-[12px] items-center gap-1 text-slate-500"><Users className="w-3.5 h-3.5" />{participants}</span>
-            <Link to={exitTo} className="text-[12px] font-bold px-3 py-1.5 rounded-lg bg-coral-500/10 text-coral-600 ring-1 ring-coral-200 flex items-center gap-1">
-              <PhoneOff className="w-3.5 h-3.5" /><span className="hidden sm:inline">{t('aula.finish')}</span>
-            </Link>
+            <span className="leading-none text-left">
+              <span className={`block text-[10px] font-bold ${meTeacher ? 'text-coral-700' : 'text-brand-700'}`}>{user?.name || '—'}</span>
+              <span className={`text-[8px] font-bold ${meTeacher ? 'text-coral-500' : 'text-brand-500'}`}>{(meTeacher ? t('role.teacher') : t('role.student')).toUpperCase()}</span>
+            </span>
+          </span>
+          <div className="hidden sm:flex items-center gap-1 text-[11.5px] font-mono tnum text-slate-700 bg-slate-100 px-2 py-1 rounded-lg">
+            <Clock className="w-3.5 h-3.5 text-slate-500" />{mmss(elapsed)}
           </div>
-        </header>
-      </div>
+          <span className="text-[11px] font-bold text-coral-600 flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-coral-500 animate-pulse" />{t('aula.live')}</span>
+          <span className="hidden sm:flex text-[12px] items-center gap-1 text-slate-500 tnum"><Users className="w-3.5 h-3.5" />{participants}</span>
+          <Link to={exitTo} className="text-[12px] font-bold px-3 py-1.5 rounded-lg bg-coral-50 text-coral-700 ring-1 ring-coral-200 hover:bg-coral-100 flex items-center gap-1">
+            <PhoneOff className="w-3.5 h-3.5" /><span className="hidden sm:inline">{t('aula.finish')}</span>
+          </Link>
+        </div>
+      </header>
 
       {/* ===== CUERPO PRINCIPAL ===== */}
       <div className="flex-1 flex flex-col lg:flex-row min-h-0 relative">
-        {/* SIDEBAR IZQUIERDO (solo escritorio, controles 100 % reales) */}
-        <aside className="hidden lg:flex w-52 shrink-0 flex-col border-r border-slate-200 bg-white overflow-y-auto p-3 gap-1.5">
-          <div className="text-[9.5px] font-bold text-slate-400 tracking-wider px-2 pt-1">{t('aula.navLive')}</div>
-          <button onClick={() => setStageMode('board')} className={`w-full text-left flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] ${stageMode === 'board' ? 'bg-brand-50 text-brand-700 font-semibold' : 'text-slate-600 hover:bg-slate-50'}`}>
-            <PenTool className="w-4 h-4" /> {t('aula.modeBoard')}
-          </button>
-          <button onClick={() => setStageMode('split')} className={`w-full text-left flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] ${stageMode === 'split' ? 'bg-brand-50 text-brand-700 font-semibold' : 'text-slate-600 hover:bg-slate-50'}`}>
-            <Columns2 className="w-4 h-4" /> {t('aula.modeSplit')}
-          </button>
-          <button onClick={() => { setStageMode(activeScreen ? 'screen' : 'split'); if (!localScreen) videoApi.current?.startScreenShare?.() }} className={`w-full text-left flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] ${stageMode === 'screen' ? 'bg-emerald-50 text-emerald-700 font-semibold' : 'text-slate-600 hover:bg-slate-50'}`}>
-            <MonitorUp className="w-4 h-4" /> {t('aula.sharePc')}
-          </button>
-          <button onClick={() => setPanelOpen(true)} className="w-full text-left flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] text-slate-600 hover:bg-slate-50">
-            <SquareStack className="w-4 h-4" /> {t('aula.panelTitle')}
-          </button>
+        {/* SIDEBAR IZQUIERDO DESPLEGABLE (cerrado por defecto = +192px extra para la zona común) */}
+        {leftNavOpen && (
+          <aside className="hidden lg:flex w-48 shrink-0 flex-col border-r border-slate-200 bg-white overflow-y-auto p-2.5 gap-1 ui-enter">
+            <div className="text-[9.5px] font-bold text-slate-400 tracking-wider px-2 pt-1">{t('aula.navLive')}</div>
+            <button onClick={() => setStageMode('board')} className={`w-full text-left flex items-center gap-2 px-2.5 py-2 rounded-lg text-[12.5px] ${stageMode === 'board' ? 'bg-brand-50 text-brand-700 font-semibold' : 'text-slate-600 hover:bg-slate-50'}`}>
+              <PenTool className="w-4 h-4" /> {t('aula.modeBoard')}
+            </button>
+            <button onClick={() => setStageMode('split')} className={`w-full text-left flex items-center gap-2 px-2.5 py-2 rounded-lg text-[12.5px] ${stageMode === 'split' ? 'bg-brand-50 text-brand-700 font-semibold' : 'text-slate-600 hover:bg-slate-50'}`}>
+              <Columns2 className="w-4 h-4" /> {t('aula.modeSplit')}
+            </button>
+            <button onClick={() => { setStageMode(activeScreen ? 'screen' : 'split'); if (!localScreen) videoApi.current?.startScreenShare?.() }} className={`w-full text-left flex items-center gap-2 px-2.5 py-2 rounded-lg text-[12.5px] ${stageMode === 'screen' ? 'bg-emerald-50 text-emerald-700 font-semibold' : 'text-slate-600 hover:bg-slate-50'}`}>
+              <MonitorUp className="w-4 h-4" /> {t('aula.sharePc')}
+            </button>
+            <button onClick={() => setPanelOpen(true)} className="w-full text-left flex items-center gap-2 px-2.5 py-2 rounded-lg text-[12.5px] text-slate-600 hover:bg-slate-50">
+              <SquareStack className="w-4 h-4" /> {t('aula.panelTitle')}
+            </button>
 
-          <div className="text-[9.5px] font-bold text-slate-400 tracking-wider px-2 pt-3">{t('aula.navStudy')}</div>
-          <button onClick={() => setTab('notes')} className={`w-full text-left flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] ${tab === 'notes' ? 'bg-brand-50 text-brand-700 font-semibold' : 'text-slate-600 hover:bg-slate-50'}`}>
-            <StickyNote className="w-4 h-4" /> {t('aula.tabNotes')}
-          </button>
-          <button onClick={() => setTab('memory')} className={`w-full text-left flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] ${tab === 'memory' ? 'bg-brand-50 text-brand-700 font-semibold' : 'text-slate-600 hover:bg-slate-50'}`}>
-            <Brain className="w-4 h-4" /> {t('aula.tabMemory')}
-          </button>
-          <Link to={data?.student_id ? `/estudio?student=${data.student_id}` : '/estudio'} target="_blank" rel="noreferrer" className="w-full text-left flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] text-brand-600 hover:bg-brand-50 font-semibold">
-            <BookOpen className="w-4 h-4" /> {t('aula.openStudio')}
-          </Link>
+            <div className="text-[9.5px] font-bold text-slate-400 tracking-wider px-2 pt-3">{t('aula.navStudy')}</div>
+            <button onClick={() => setTab('notes')} className={`w-full text-left flex items-center gap-2 px-2.5 py-2 rounded-lg text-[12.5px] ${tab === 'notes' ? 'bg-brand-50 text-brand-700 font-semibold' : 'text-slate-600 hover:bg-slate-50'}`}>
+              <StickyNote className="w-4 h-4" /> {t('aula.tabNotes')}
+            </button>
+            <button onClick={() => setTab('memory')} className={`w-full text-left flex items-center gap-2 px-2.5 py-2 rounded-lg text-[12.5px] ${tab === 'memory' ? 'bg-brand-50 text-brand-700 font-semibold' : 'text-slate-600 hover:bg-slate-50'}`}>
+              <Brain className="w-4 h-4" /> {t('aula.tabMemory')}
+            </button>
+            <Link to={data?.student_id ? `/estudio?student=${data.student_id}` : '/estudio'} target="_blank" rel="noreferrer" className="w-full text-left flex items-center gap-2 px-2.5 py-2 rounded-lg text-[12.5px] text-brand-600 hover:bg-brand-50 font-semibold">
+              <BookOpen className="w-4 h-4" /> {t('aula.openStudio')}
+            </Link>
+          </aside>
+        )}
 
-          <div className="mt-auto pt-3 border-t border-slate-100 text-[11px] text-slate-400 px-2 leading-snug">
-            {t('aula.screenTip')}
-          </div>
-        </aside>
-
-        {/* ESCENARIO CENTRAL: Pizarra + Ventana PC embebida (en móvil ocupa 100 % si mobileView === 'board') */}
-        <section className={`flex-1 min-h-0 flex flex-col bg-white relative ${mobileView !== 'board' ? 'invisible pointer-events-none absolute inset-0 lg:visible lg:pointer-events-auto lg:static' : ''}`}>
+        {/* ZONA INTERACTIVA COMÚN (máximo espacio para Pizarra + Ventana PC embebida) */}
+        <section className={`flex-1 min-w-0 min-h-0 flex flex-col bg-white relative ${mobileView !== 'board' ? 'invisible pointer-events-none absolute inset-0 lg:visible lg:pointer-events-auto lg:static' : ''}`}>
           <div className="flex-1 min-h-0 relative flex gap-2 p-2">
-            {/* Ventana del PC compartida (en modo screen o split) */}
             {showScreenDesktop && (
               <div className={`${stageMode === 'screen' ? 'w-full' : 'w-1/2'} h-full min-w-0`}>
                 <ScreenStage
@@ -409,7 +407,7 @@ export default function Aula() {
                 ? (stageMode === 'split' ? 'w-1/2 h-full' : 'w-full h-full')
                 : 'invisible pointer-events-none absolute inset-2'
             }`}>
-              <div className="hidden sm:block absolute top-2 left-2 z-10 text-[11px] bg-white/95 rounded-lg ring-1 ring-slate-200 px-2.5 py-1 shadow-sm max-w-[240px]">
+              <div className="hidden sm:block absolute top-2 left-2 z-10 text-[11px] bg-white/95 rounded-lg ring-1 ring-slate-200 px-2.5 py-1 shadow-sm max-w-[230px]">
                 <b className="text-brand-600">{t('aula.objective')}</b> <span className="text-slate-600">{goal}</span>
               </div>
               {wsTicket ? (
@@ -427,26 +425,25 @@ export default function Aula() {
             </div>
           </div>
 
-          {/* Tira de flashcards rápidas (8/8 con audio Kore real) */}
-          <div className="shrink-0 border-t border-slate-200 px-3 py-1.5 bg-white">
+          {/* Tira compacta de flashcards rápidas */}
+          <div className="shrink-0 border-t border-slate-200 px-3 py-1 bg-white">
             <div className="flex gap-1.5 items-center overflow-x-auto pb-0.5">
               <span className="text-[9.5px] font-bold text-slate-400 shrink-0 mr-1">{t('aula.vocabInUse')}</span>
               {FLASHCARDS.slice(0, 5).map((c) => (
                 <button key={c.fr} onClick={() => insertCard(c)} title={c.es}
-                  className="text-[11px] bg-slate-100 hover:bg-brand-50 rounded-full px-2.5 py-1 flex items-center gap-1 text-slate-700 shrink-0">
+                  className="text-[11px] bg-slate-100 hover:bg-brand-50 rounded-full px-2.5 py-0.5 flex items-center gap-1 text-slate-700 shrink-0">
                   {c.fr} <Volume2 className="w-3 h-3 text-brand-500" />
                 </button>
               ))}
-              <button onClick={() => setPanelOpen(true)} className="text-[11px] bg-brand-600 text-white rounded-full px-2.5 py-1 font-bold shrink-0">+</button>
+              <button onClick={() => setPanelOpen(true)} className="text-[11px] bg-brand-600 text-white rounded-full px-2.5 py-0.5 font-bold shrink-0">+</button>
             </div>
           </div>
         </section>
 
-        {/* COLUMNA DERECHA: Videollamada WebRTC + Chat/Notas/Memoria/Actividad */}
-        <aside className={`w-full lg:w-80 shrink-0 border-t lg:border-t-0 lg:border-l border-slate-200 bg-white flex flex-col min-h-0 ${
+        {/* COLUMNA DERECHA COMPACTA (lg:w-72 = 288px, da más amplitud a la zona común) */}
+        <aside className={`w-full lg:w-72 shrink-0 border-t lg:border-t-0 lg:border-l border-slate-200 bg-white flex flex-col min-h-0 ${
           mobileView === 'board' ? 'hidden lg:flex' : 'flex-1 flex lg:flex-none'
         }`}>
-          {/* Vídeo WebRTC (en móvil visible en pestaña 'video' junto a la pantalla compartida si existe) */}
           <div className={mobileView === 'chat' ? 'hidden lg:block' : 'block'}>
             <AulaVideo
               roomId={roomKey}
@@ -459,7 +456,6 @@ export default function Aula() {
               onMicChange={setMuted}
               onCamChange={setCamOff}
             />
-            {/* En móvil, dentro de la pestaña Vídeo, mostrar también la pantalla compartida del profe */}
             {mobileView === 'video' && (
               <div className="lg:hidden px-2 pb-2 h-64">
                 <ScreenStage
@@ -472,7 +468,6 @@ export default function Aula() {
             )}
           </div>
 
-          {/* Pestañas laterales (Chat | Notas | Memoria | Actividad) */}
           <div className={`flex-col flex-1 min-h-0 border-t border-slate-100 ${mobileView === 'video' ? 'hidden lg:flex' : 'flex'}`}>
             <div className="grid grid-cols-4 text-[11px] font-semibold border-b border-slate-100">
               {[
@@ -488,7 +483,6 @@ export default function Aula() {
             </div>
 
             <div className="flex-1 min-h-0 flex flex-col">
-              {/* Notas persistentes separadas (compartidas vs privadas del profe · revisión B-3) */}
               <div className={`${tab === 'notes' ? 'flex' : 'hidden'} flex-col flex-1 min-h-0 p-2.5 gap-2 overflow-y-auto`}>
                 <div className="flex flex-col flex-1 min-h-[110px]">
                   <div className="text-[10px] font-bold text-slate-500 mb-1 flex items-center justify-between">
@@ -526,7 +520,6 @@ export default function Aula() {
                 </button>
               </div>
 
-              {/* Memoria de lo estudiado dentro del Aula */}
               <div className={`${tab === 'memory' ? 'flex' : 'hidden'} flex-col flex-1 min-h-0 p-2.5 overflow-y-auto gap-2`}>
                 <div className="flex items-center justify-between">
                   <span className="text-[10.5px] font-bold text-slate-500">{t('aula.memoryHeading')}</span>
@@ -546,7 +539,6 @@ export default function Aula() {
                 )}
               </div>
 
-              {/* Chat + Actividad Yjs */}
               <div className={`${tab === 'chat' || tab === 'activity' ? 'flex' : 'hidden'} flex-col flex-1 min-h-0`}>
                 {wsTicket ? (
                   <Suspense fallback={<div className="p-3 text-slate-400 text-[12px]">{t('common.loading')}</div>}>
@@ -579,8 +571,8 @@ export default function Aula() {
         ))}
       </div>
 
-      {/* ===== BARRA INFERIOR DE CONTROLES ===== */}
-      <footer className="bg-white border-t border-slate-200 flex items-center justify-between gap-2 px-3 lg:px-5 py-2 shrink-0">
+      {/* ===== BARRA INFERIOR COMPACTA (sin emojis-icono) ===== */}
+      <footer className="bg-white border-t border-slate-200 flex items-center justify-between gap-2 px-3 lg:px-5 py-1.5 shrink-0">
         <div className="flex items-center gap-1.5 text-[11px] text-slate-500">
           <button onClick={toggleRecord}
             className={`hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg ring-1 ${recording ? 'ring-coral-300 bg-coral-50 text-coral-600' : 'ring-slate-200 text-slate-500 hover:bg-slate-50'}`}>
@@ -602,22 +594,22 @@ export default function Aula() {
           )}
         </div>
 
-        <button onClick={() => videoApi.current?.toggleMic?.()} className={`flex items-center gap-2 px-5 lg:px-7 py-2 rounded-xl font-bold text-[13px] shadow-md transition-colors ${
-          muted ? 'bg-brand-600 text-white' : 'bg-emerald-500 text-white'
+        <button onClick={() => videoApi.current?.toggleMic?.()} className={`flex items-center gap-2 px-5 lg:px-7 py-2 rounded-xl font-bold text-[13px] shadow-sm transition-colors ${
+          muted ? 'bg-brand-600 text-white hover:bg-brand-700' : 'bg-emerald-500 text-white hover:bg-emerald-600'
         }`}>
           {muted ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
           {muted ? t('aula.speak') : t('aula.mute')}
         </button>
 
-        <div className="flex items-center gap-1 lg:gap-2 text-[10px] text-slate-500">
+        <div className="flex items-center gap-1 lg:gap-1.5 text-[10px] text-slate-500">
           <button onClick={toggleHand} className={`flex flex-col items-center gap-0.5 px-2 py-1 rounded-lg ${handUp ? 'bg-amber-50 text-amber-600' : 'hover:bg-slate-50'}`}>
             <Hand className="w-4 h-4" /><span className="hidden sm:inline">{handUp ? t('aula.lowerHand') : t('aula.raiseHand')}</span>
           </button>
           <button onClick={() => react('👏')} className="flex flex-col items-center gap-0.5 px-2 py-1 rounded-lg hover:bg-slate-50">
-            <span className="text-lg leading-none">👏</span><span className="hidden sm:inline">{t('aula.applause')}</span>
+            <ThumbsUp className="w-4 h-4" /><span className="hidden sm:inline">{t('aula.applause')}</span>
           </button>
           <button onClick={() => react('😊')} className="flex flex-col items-center gap-0.5 px-2 py-1 rounded-lg hover:bg-slate-50">
-            <span className="text-lg leading-none">😊</span><span className="hidden sm:inline">{t('aula.reactions')}</span>
+            <Smile className="w-4 h-4" /><span className="hidden sm:inline">{t('aula.reactions')}</span>
           </button>
           <button onClick={() => setTab('activity')} className="hidden lg:flex flex-col items-center gap-0.5 px-2 py-1 rounded-lg hover:bg-slate-50">
             <Activity className="w-4 h-4" /><span>{t('aula.tabActivity')}</span>
@@ -628,7 +620,7 @@ export default function Aula() {
       {/* Modal Flashcards -> inserta en pizarra compartida + audio Kore */}
       {panelOpen && (
         <div className="fixed inset-0 z-50 bg-black/40 grid place-items-end sm:place-items-center p-0 sm:p-6" onClick={() => setPanelOpen(false)}>
-          <div className="w-full sm:max-w-md bg-white rounded-t-3xl sm:rounded-2xl p-5 shadow-2xl max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+          <div className="w-full sm:max-w-md bg-white rounded-t-3xl sm:rounded-2xl p-5 shadow-2xl max-h-[85vh] overflow-y-auto ui-enter" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-1">
               <div className="font-extrabold text-lg flex items-center gap-2 text-slate-800"><SquareStack className="w-5 h-5 text-brand-600" />{t('aula.panelTitle')}</div>
               <button onClick={() => setPanelOpen(false)} className="text-slate-400"><X className="w-5 h-5" /></button>

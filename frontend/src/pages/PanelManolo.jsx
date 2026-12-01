@@ -62,23 +62,38 @@ export default function PanelManolo() {
 
   const classes = today.filter((b) => b.status !== 'free')
   const nextToday = classes[0]
+  const nowMadrid = new Date(new Date().toLocaleString('en-US', { timeZone: 'Europe/Madrid' }))
+  const hour = nowMadrid.getHours()
+  const greetKey = hour < 13 ? 'panel.greeting' : hour < 20 ? 'panel.greetingAfternoon' : 'panel.greetingNight'
+  const loc = i18n.language && i18n.language.startsWith('fr') ? 'fr-FR' : 'es-ES'
+  const todayLabel = new Intl.DateTimeFormat(loc, { weekday: 'short', day: 'numeric', month: 'short' }).format(new Date())
 
   return (
     <div className="max-w-5xl mx-auto px-5 lg:px-10 py-6 lg:py-10">
-      {/* Cabecera */}
-      <div className="flex items-start justify-between gap-4 mb-6">
+      {/* Cabecera operativa con saludo real y acciones arriba */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
         <div className="flex items-start gap-3 min-w-0">
           <Link to="/" className="lg:hidden mt-1"><ArrowLeft className="w-5 h-5" /></Link>
           <div className="min-w-0">
-            <div className="text-[13px] font-semibold text-coral-600 flex items-center gap-1.5"><Coffee className="w-4 h-4" />{t('panel.greeting', { name: 'Manolo' })}</div>
-            <h1 className="font-display text-2xl lg:text-[30px] font-bold leading-none mt-1">{t('panel.classesToday', { count: classes.length })}</h1>
+            <div className="text-[13px] font-semibold text-coral-600 flex items-center gap-1.5">
+              <Coffee className="w-4 h-4" />{t(greetKey, { name: 'Manolo' })} · <span className="text-slate-400 font-medium">{todayLabel}</span>
+            </div>
+            <h1 className="font-display text-2xl lg:text-[30px] font-bold leading-none mt-1 tnum">{t('panel.classesToday', { count: classes.length })}</h1>
           </div>
         </div>
-        {nextToday && nextToday.id != null && (
-          <Link to={`/aula/${nextToday.id}`} className="inline-flex items-center gap-2 bg-coral-600 text-white text-[13px] font-bold rounded-xl px-4 py-2.5 shadow-lg shadow-coral-600/30 shrink-0">
-            <Video className="w-4 h-4" /><span className="hidden sm:inline">{t('panel.startClass', { time: nextToday.time })}</span><span className="sm:hidden">{nextToday.time}</span>
-          </Link>
-        )}
+        <div className="flex items-center gap-2 flex-wrap">
+          <button onClick={() => setScheduleOpen(true)} className="bg-white ring-1 ring-slate-200 hover:ring-brand-300 text-slate-700 text-[12.5px] font-semibold rounded-xl px-3.5 py-2 flex items-center gap-1.5">
+            <CalendarClock className="w-4 h-4 text-brand-600" />{t('panel.availability')}
+          </button>
+          <button onClick={() => setUploadOpen(true)} className="bg-white ring-1 ring-slate-200 hover:ring-brand-300 text-slate-700 text-[12.5px] font-semibold rounded-xl px-3.5 py-2 flex items-center gap-1.5">
+            <Upload className="w-4 h-4 text-brand-600" />{t('panel.upload')}
+          </button>
+          {nextToday && nextToday.id != null && (
+            <Link to={`/aula/${nextToday.id}`} className="inline-flex items-center gap-2 bg-coral-600 text-white text-[13px] font-bold rounded-xl px-4 py-2 shadow-soft shrink-0">
+              <Video className="w-4 h-4" /><span className="hidden sm:inline">{t('panel.startClass', { time: nextToday.time })}</span><span className="sm:hidden">{nextToday.time}</span>
+            </Link>
+          )}
+        </div>
       </div>
 
       {/* Stats */}
@@ -149,23 +164,21 @@ export default function PanelManolo() {
         <div className="grid sm:grid-cols-2 gap-2">
           {students.length === 0 && <div className="sm:col-span-2 rounded-xl ring-1 ring-dashed ring-slate-200 p-4 text-[13px] text-slate-400 text-center">{t('panel.noStudents')}</div>}
           {students.map((s) => (
-            <button key={s.id} onClick={() => openPrep(s)} className="text-left rounded-xl bg-white ring-1 ring-slate-100 p-3 flex items-center gap-3 hover:ring-brand-200 shadow-soft">
-              <div className="w-9 h-9 rounded-full bg-gradient-to-br from-brand-500 to-brand-700 text-white grid place-items-center text-xs font-bold shrink-0">{s.name.charAt(0)}</div>
-              <div className="flex-1 min-w-0"><div className="text-[13px] font-bold truncate">{s.name}</div><div className="text-[11px] text-slate-400 truncate">{s.email}</div></div>
-              {s.level && <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-brand-50 text-brand-700 shrink-0">{s.level}</span>}
-              <ChevronRight className="w-4 h-4 text-slate-300 shrink-0" />
-            </button>
+            <div key={s.id} className="rounded-xl bg-white ring-1 ring-slate-200/80 p-3 flex items-center gap-2.5 hover:ring-brand-200 shadow-soft min-w-0">
+              <button onClick={() => openPrep(s)} className="flex items-center gap-3 flex-1 min-w-0 text-left">
+                <div className="w-9 h-9 rounded-full bg-gradient-to-br from-brand-500 to-brand-700 text-white grid place-items-center text-xs font-bold shrink-0">{s.name.charAt(0)}</div>
+                <div className="flex-1 min-w-0"><div className="text-[13px] font-bold truncate">{s.name}</div><div className="text-[11px] text-slate-400 truncate">{s.email}</div></div>
+                {s.level && <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-brand-50 text-brand-700 shrink-0">{s.level}</span>}
+              </button>
+              <Link to={`/estudio?student=${s.id}`} title={t('panel.openStudyMemory')} className="w-8 h-8 rounded-lg bg-brand-50 text-brand-600 hover:bg-brand-100 grid place-items-center shrink-0">
+                <Brain className="w-4 h-4" />
+              </Link>
+              <button onClick={() => openPrep(s)} className="text-slate-300 hover:text-slate-600 shrink-0" aria-label={s.name}>
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
           ))}
         </div>
-      </div>
-
-      <div className="mt-4 flex flex-col sm:flex-row gap-2">
-        <button onClick={() => setScheduleOpen(true)} className="flex-1 bg-white ring-1 ring-slate-200 hover:ring-brand-300 text-slate-700 text-sm font-semibold rounded-xl py-3 flex items-center justify-center gap-2">
-          <CalendarClock className="w-4 h-4 text-brand-600" />{t('panel.availability')}
-        </button>
-        <button onClick={() => setUploadOpen(true)} className="flex-1 bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold rounded-xl py-3 flex items-center justify-center gap-2">
-          <Upload className="w-4 h-4" />{t('panel.upload')}
-        </button>
       </div>
 
       {modalOpen && (
