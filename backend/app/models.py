@@ -39,6 +39,14 @@ class Availability(Base):
     is_booked = Column(Boolean, default=False)
 
 
+class TeacherSchedule(Base):
+    """Horario semanal editable de Manolo (dow: 0=lunes .. 6=domingo)."""
+    __tablename__ = "teacher_schedule"
+    id = Column(Integer, primary_key=True)
+    dow = Column(Integer, unique=True, index=True, nullable=False)
+    slots_json = Column(Text, nullable=False, default="[]")  # JSON list["HH:MM"]
+
+
 class Lesson(Base):
     __tablename__ = "lessons"
     id = Column(Integer, primary_key=True)
@@ -112,3 +120,56 @@ class SkillRating(Base):
     written_comp = Column(Integer, nullable=True)
     written_exp = Column(Integer, nullable=True)
     updated_at = Column(String)
+
+
+class ClassNote(Base):
+    """Notas persistentes del Aula en vivo (compartidas vs privadas del profesor)."""
+    __tablename__ = "class_notes"
+    id = Column(Integer, primary_key=True)
+    room_key = Column(String, unique=True, index=True, nullable=False)
+    booking_id = Column(Integer, nullable=True)
+    student_id = Column(Integer, ForeignKey("users.id"), index=True, nullable=True)
+    title = Column(String, nullable=True)
+    shared_notes = Column(Text, nullable=False, default="")
+    teacher_private_notes = Column(Text, nullable=False, default="")
+    updated_at = Column(String, nullable=True)
+    updated_by = Column(Integer, nullable=True)
+
+
+class StudyNote(Base):
+    """Fuentes y apuntes de la Memoria de estudio (NotebookLM). student_id=NULL -> global."""
+    __tablename__ = "study_notes"
+    id = Column(Integer, primary_key=True)
+    student_id = Column(Integer, ForeignKey("users.id"), index=True, nullable=True)
+    author_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    title = Column(String, nullable=False)
+    category = Column(String, nullable=False, default="nota")  # nota|gramatica|vocabulario|lectura
+    level = Column(String, nullable=True)
+    content = Column(Text, nullable=False)
+    created_at = Column(String, nullable=False)
+
+
+class StudyQuiz(Base):
+    """Cuestionario interactivo generado estilo NotebookLM a partir de fuentes reales."""
+    __tablename__ = "study_quizzes"
+    id = Column(Integer, primary_key=True)
+    student_id = Column(Integer, ForeignKey("users.id"), index=True, nullable=False)
+    created_by = Column(Integer, ForeignKey("users.id"), nullable=False)
+    title = Column(String, nullable=False)
+    level = Column(String, nullable=True)
+    difficulty = Column(String, nullable=False, default="nivel")
+    source_labels = Column(Text, nullable=False, default="[]")   # JSON list[str]
+    questions_json = Column(Text, nullable=False, default="[]")  # JSON list[dict]
+    created_at = Column(String, nullable=False)
+
+
+class StudyQuizAttempt(Base):
+    """Intentos completados de un cuestionario (acredita tiempo una vez en DailyStudy)."""
+    __tablename__ = "study_quiz_attempts"
+    id = Column(Integer, primary_key=True)
+    quiz_id = Column(Integer, ForeignKey("study_quizzes.id"), index=True, nullable=False)
+    user_id = Column(Integer, ForeignKey("users.id"), index=True, nullable=False)
+    score = Column(Integer, nullable=False)
+    total = Column(Integer, nullable=False)
+    answers_json = Column(Text, nullable=False, default="[]")
+    completed_at = Column(String, nullable=False)

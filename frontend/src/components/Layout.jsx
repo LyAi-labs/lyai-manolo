@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
-import { Home, CalendarDays, Library, User, Shield, LogOut, Radio, Award, TrendingUp, ChevronDown } from 'lucide-react'
+import { Home, CalendarDays, Library, User, Shield, LogOut, Radio, Award, TrendingUp, ChevronDown, Brain } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../auth/AuthContext'
 import { getWeeklyProgress } from '../lib/api'
@@ -14,12 +14,13 @@ const nav = [
   { to: '/clases', label: 'nav.clases', icon: Radio },
   { to: '/reservar', label: 'nav.reservar', icon: CalendarDays },
   { to: '/biblioteca', label: 'nav.biblioteca', icon: Library },
-  { to: '/delf', label: 'nav.delf', icon: Award, badge: 'soon.badge' },
+  { to: '/estudio', label: 'nav.estudio', icon: Brain, badge: 'soon.badge' },
+  { to: '/delf', label: 'nav.delf', icon: Award },
   { to: '/progreso', label: 'nav.progreso', icon: TrendingUp },
   { to: '/panel', label: 'nav.panel', icon: User },
 ]
 // En móvil (bottom nav) solo caben los esenciales.
-const mobileNav = ['/', '/reservar', '/biblioteca', '/progreso', '/panel']
+const mobileNav = ['/', '/reservar', '/biblioteca', '/estudio', '/panel']
 
 const ADMIN_ROLES = ['admin', 'teacher']
 
@@ -36,7 +37,6 @@ function Brand({ compact = false }) {
         <div className={`font-extrabold text-brand-700 tracking-tight ${compact ? 'text-[15px] leading-none' : 'text-[19px]'}`}>
           Aula{compact ? ' ' : <br />}Francés
         </div>
-        {!compact && <div className="text-[11px] text-slate-400 font-medium mt-0.5">con Manolo</div>}
       </div>
     </div>
   )

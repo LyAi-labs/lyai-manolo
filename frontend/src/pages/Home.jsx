@@ -83,8 +83,8 @@ export default function Home() {
       <div className="flex items-start justify-between gap-4">
         <div>
           <p className="text-[15px] font-bold text-brand-600">{t('home.greeting', { name: me?.name?.split(' ')[0] || '…' })}</p>
-          <h1 className="mt-1 font-display text-3xl lg:text-[34px] font-bold tracking-tight leading-none">
-            {t('home.titleLead')} <span className="text-brand-600">Manolo</span>
+          <h1 className="mt-1 font-display text-3xl lg:text-[34px] font-bold tracking-tight leading-none text-slate-900">
+            {t('home.title')}
           </h1>
           <p className="mt-2 text-slate-500 text-sm">{t('home.subtitle')}</p>
         </div>

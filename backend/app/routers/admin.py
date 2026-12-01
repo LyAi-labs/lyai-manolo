@@ -1,18 +1,21 @@
 import json
+import re
 import secrets
 from datetime import datetime
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Body
 from sqlalchemy.orm import Session
 
 from ..database import get_db
-from ..models import Booking, User, Lesson, LessonProgress, ClassReport
+from ..models import Booking, User, Lesson, LessonProgress, ClassReport, TeacherSchedule
 from ..auth import get_current_user, hash_password
 from ..schemas import UserOut, StudentCreate, StudentCreated, FinalizeIn
 from ..gemini import generate_json
-from ..config import settings
+from .catalog import ref_today, get_week_slots
 
 router = APIRouter(tags=["admin"])
+
+HHMM_RE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 
 
 def require_admin(user: User = Depends(get_current_user)) -> User:
@@ -21,7 +24,7 @@ def require_admin(user: User = Depends(get_current_user)) -> User:
     return user
 
 
-# --- Confirmación de reservas (Manolo · panel + Telegram comparten esto) ------
+# --- Confirmación de reservas (Manolo · panel + Telegram dedicado) -----------
 
 def _booking_row(b: Booking) -> dict:
     return {
@@ -74,7 +77,7 @@ def finalize_class(data: FinalizeIn, admin: User = Depends(require_admin), db: S
     prompt = (
         f"Eres el asistente de Manolo, profesor de francés. Acaba de dar una clase particular a "
         f"{stu.name} (nivel {stu.level or 'A1'}). Notas del profesor sobre la clase de hoy:\n"
-        f"{data.notes}\n\n"
+        f"{data.notes[:4000]}\n\n"
         "Genera material de seguimiento para el alumno. Devuelve SOLO un JSON con esta forma exacta: "
         '{"resumen": "2-3 frases resumiendo la clase", '
         '"ejercicios": ["3 a 5 ejercicios cortos"], '
@@ -86,7 +89,7 @@ def finalize_class(data: FinalizeIn, admin: User = Depends(require_admin), db: S
     try:
         material = generate_json(prompt)
     except Exception as e:
-        raise HTTPException(status_code=502, detail=f"La IA no pudo generar el material: {str(e)[:100]}")
+        raise HTTPException(status_code=502, detail=f"La IA no pudo generar el material: {str(e)[:120]}")
     rep = ClassReport(
         student_id=stu.id,
         teacher_notes=data.notes,
@@ -101,31 +104,68 @@ def finalize_class(data: FinalizeIn, admin: User = Depends(require_admin), db: S
 
 @router.get("/admin/today")
 def today(admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+    today_str = ref_today().isoformat()
     rows = (
         db.query(Booking)
-        .filter(Booking.date == settings.DEMO_TODAY)
+        .filter(
+            Booking.date == today_str,
+            Booking.status.in_(["pending", "confirmed", "completed"]),
+        )
         .order_by(Booking.time)
         .all()
     )
-    out = [
+    return [
         {
             "id": b.id,
             "time": b.time,
             "student": b.user.name if b.user else None,
-            "type": f"{b.class_type.name} {b.level or ''}".strip(),
-            "status": b.payment_status,
+            "type": f"{b.class_type.name} {b.level or ''}".strip() if b.class_type else (b.level or ""),
+            "status": b.status,
+            "date": b.date,
         }
         for b in rows
     ]
-    out.append({"time": "19:00", "student": None, "type": "Libre", "status": "free"})
-    return out
+
+
+@router.get("/admin/schedule")
+def get_schedule(admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+    """Devuelve el horario semanal de Manolo (0=lunes .. 6=domingo)."""
+    week = get_week_slots(db)
+    return {"days": [{"dow": d, "slots": week[d]} for d in range(7)]}
+
+
+@router.put("/admin/schedule")
+def update_schedule(
+    payload: dict = Body(...),
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    """Guarda el horario semanal editable de Manolo."""
+    days = payload.get("days")
+    if not isinstance(days, list):
+        raise HTTPException(status_code=400, detail="Formato inválido: se espera days[]")
+    for item in days:
+        dow = item.get("dow")
+        slots = item.get("slots", [])
+        if not isinstance(dow, int) or not (0 <= dow <= 6) or not isinstance(slots, list):
+            raise HTTPException(status_code=400, detail="Día o franjas inválidas")
+        clean = sorted({str(s).strip() for s in slots if HHMM_RE.match(str(s).strip())})
+        row = db.query(TeacherSchedule).filter_by(dow=dow).first()
+        if not row:
+            row = TeacherSchedule(dow=dow, slots_json=json.dumps(clean))
+            db.add(row)
+        else:
+            row.slots_json = json.dumps(clean)
+    db.commit()
+    week = get_week_slots(db)
+    return {"ok": True, "days": [{"dow": d, "slots": week[d]} for d in range(7)]}
 
 
 @router.get("/admin/stats")
 def stats(admin: User = Depends(require_admin), db: Session = Depends(get_db)):
     return {
         "students": db.query(User).filter(User.role == "student").count(),
-        "classesWeek": db.query(Booking).count(),
+        "classesWeek": db.query(Booking).filter(Booking.status.in_(["pending", "confirmed", "completed"])).count(),
         "materials": db.query(Lesson).count(),
     }
 

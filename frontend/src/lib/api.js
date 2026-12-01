@@ -14,12 +14,18 @@ const authHeaders = () => {
 
 async function handle(res, path) {
   if (res.status === 401) {
-    // Sesión caducada/ inválida → fuera y a login.
     logout()
     if (location.pathname !== '/login') location.assign('/login')
     throw new Error('Sesión expirada')
   }
-  if (!res.ok) throw new Error(`${res.status} ${path}`)
+  if (!res.ok) {
+    let detail = `${res.status} ${path}`
+    try {
+      const j = await res.json()
+      if (j?.detail) detail = j.detail
+    } catch { /* ignore */ }
+    throw new Error(detail)
+  }
   return res.json()
 }
 
@@ -54,14 +60,20 @@ async function put(path, body) {
   return handle(res, path)
 }
 
+async function del(path) {
+  const res = await fetch(BASE + path, {
+    method: 'DELETE',
+    headers: authHeaders(),
+  })
+  return handle(res, path)
+}
+
 export async function login(identifier, password) {
-  // El login no lleva token; un 401 aquí = credenciales malas (sin redirect).
   const res = await fetch(BASE + '/auth/login', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ identifier, password }),
   })
-  // Códigos (no texto) → la UI los traduce con i18n.
   if (res.status === 401) throw new Error('invalid_credentials')
   if (!res.ok) throw new Error('login_failed')
   const data = await res.json()
@@ -80,6 +92,7 @@ export const getCatalogStats = () => get('/catalog/stats')
 export const getLesson = (id) => get(`/lessons/${id}`)
 export const getVocab = (id) => get(`/lessons/${id}/vocab`)
 export const getAula = (id) => get(`/aula/${id}`)
+export const getAulaWsTicket = (id) => post(`/aula/${id}/ws-ticket`, {})
 export const getBookings = () => get('/bookings')
 export const createBooking = (payload) => post('/bookings', payload)
 export const getAdminToday = () => get('/admin/today')
@@ -89,6 +102,8 @@ export const createStudent = (payload) => post('/admin/students', payload)
 export const getPendingBookings = () => get('/admin/bookings/pending')
 export const confirmBooking = (id) => post(`/admin/bookings/${id}/confirm`, {})
 export const rejectBooking = (id) => post(`/admin/bookings/${id}/reject`, {})
+export const getAdminSchedule = () => get('/admin/schedule')
+export const updateAdminSchedule = (days) => put('/admin/schedule', { days })
 export const getStudentProgress = (sid) => get(`/admin/students/${sid}/progress`)
 export const completeLesson = (id) => post(`/lessons/${id}/complete`, {})
 export const getMyProgress = () => get('/me/progress')
@@ -99,3 +114,13 @@ export const getStudentSkills = (sid) => get(`/admin/students/${sid}/skills`)
 export const setStudentSkills = (sid, payload) => put(`/admin/students/${sid}/skills`, payload)
 export const finalizeClass = (payload) => post('/admin/classes/finalize', payload)
 export const getHomework = () => get('/me/homework')
+
+// Notas persistentes del Aula + Memoria de estudio + Cuestionarios estilo NotebookLM
+export const getSessionNotes = (roomKey) => get(`/memory/session/${encodeURIComponent(roomKey)}`)
+export const saveSessionNotes = (roomKey, payload) => put(`/memory/session/${encodeURIComponent(roomKey)}`, payload)
+export const getStudyMemory = (studentId) => get('/study/memory' + (studentId ? `?student_id=${studentId}` : ''))
+export const createStudySource = (payload) => post('/study/sources', payload)
+export const deleteStudySource = (noteId) => del(`/study/sources/${noteId}`)
+export const getStudyQuizzes = (studentId) => get('/study/quizzes' + (studentId ? `?student_id=${studentId}` : ''))
+export const generateStudyQuiz = (payload) => post('/study/quizzes/generate', payload)
+export const submitQuizAttempt = (quizId, answers) => post(`/study/quizzes/${quizId}/attempt`, { answers })

@@ -18,6 +18,9 @@ const typeStyle = {
 export default function Biblioteca() {
   const { t } = useTranslation()
   const [level, setLevel] = useState('Todos')
+  const [query, setQuery] = useState('')
+  const [typeFilter, setTypeFilter] = useState('all') // all | video | ejercicio | pdf
+  const [showFilters, setShowFilters] = useState(false)
   const [lessons, setLessons] = useState([])
   const [completed, setCompleted] = useState(new Set())
   const [stats, setStats] = useState(null)
@@ -28,10 +31,15 @@ export default function Biblioteca() {
     getCatalogStats().then(setStats).catch(() => {})
   }, [])
 
-  const list = useMemo(
-    () => lessons.filter((l) => level === 'Todos' || l.level === level),
-    [lessons, level],
-  )
+  const list = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    return lessons.filter((l) => {
+      if (level !== 'Todos' && l.level !== level) return false
+      if (typeFilter !== 'all' && l.type !== typeFilter) return false
+      if (q && !`${l.title} ${l.meta || ''} ${l.level || ''}`.toLowerCase().includes(q)) return false
+      return true
+    })
+  }, [lessons, level, query, typeFilter])
   // Progreso del nivel visible (o global si "Todos").
   const doneInList = list.filter((l) => completed.has(l.id)).length
   const pct = list.length ? Math.round((doneInList / list.length) * 100) : 0
@@ -51,15 +59,42 @@ export default function Biblioteca() {
           <div className="relative flex-1 lg:flex-none">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
               placeholder={t('biblioteca.searchPlaceholder')}
               className="pl-9 pr-4 h-10 w-full lg:w-56 rounded-xl ring-1 ring-slate-200 bg-white text-[13px] text-slate-600 placeholder:text-slate-400 focus:outline-none focus:ring-brand-300"
             />
           </div>
-          <button className="px-4 h-10 rounded-xl ring-1 ring-slate-200 text-slate-600 font-semibold text-[13px] flex items-center gap-2 bg-white hover:bg-slate-50 shrink-0">
+          <button
+            onClick={() => setShowFilters((v) => !v)}
+            className={`px-4 h-10 rounded-xl ring-1 font-semibold text-[13px] flex items-center gap-2 shrink-0 ${
+              showFilters || typeFilter !== 'all' ? 'ring-brand-400 bg-brand-50 text-brand-700' : 'ring-slate-200 text-slate-600 bg-white hover:bg-slate-50'
+            }`}
+          >
             <SlidersHorizontal className="w-4 h-4" /> {t('biblioteca.filtros')}
           </button>
         </div>
       </div>
+
+      {/* Filtros por tipo (desplegable real · M-06) */}
+      {showFilters && (
+        <div className="mt-3 flex items-center gap-2 flex-wrap rounded-xl bg-white ring-1 ring-slate-200 p-2.5 text-[12px]">
+          {[
+            ['all', t('biblioteca.all')],
+            ['video', t('leccion.typeVideo')],
+            ['ejercicio', t('leccion.typeExercise')],
+            ['pdf', t('leccion.typePdf')],
+          ].map(([k, lbl]) => (
+            <button
+              key={k}
+              onClick={() => setTypeFilter(k)}
+              className={`px-3 py-1 rounded-full font-semibold ${typeFilter === k ? 'bg-brand-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
+            >
+              {lbl}
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* tabs de nivel */}
       <div className="mt-5 flex gap-2 overflow-x-auto pb-1">

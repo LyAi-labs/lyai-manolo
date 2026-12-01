@@ -4,12 +4,11 @@ import { WebsocketProvider } from 'y-websocket'
 import { useTranslation } from 'react-i18next'
 import { Send } from 'lucide-react'
 
-// Chat + Actividad en vivo, sobre el mismo transporte Yjs (/collab), sala propia
-// del chat (aula-<id>-chat). Los items se guardan como JSON string en Y.Array.
+// Chat + Actividad en vivo sobre Yjs (/collab), sala aula-<id>-chat (autenticada con ws-ticket 60 s).
 const parseAll = (yarr) => yarr.toArray().map((s) => { try { return JSON.parse(s) } catch { return null } }).filter(Boolean)
 const hhmm = (ts) => new Date(ts).toTimeString().slice(0, 5)
 
-export default function AulaChat({ room, userName, activeTab, onReady, onReaction }) {
+export default function AulaChat({ room, userName, ticket, activeTab, onReady, onReaction }) {
   const { t } = useTranslation()
   const [messages, setMessages] = useState([])
   const [activity, setActivity] = useState([])
@@ -20,9 +19,16 @@ export default function AulaChat({ room, userName, activeTab, onReady, onReactio
   const { provider, yMsg, yAct } = useMemo(() => {
     const doc = new Y.Doc()
     const wsBase = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/collab'
-    const provider = new WebsocketProvider(wsBase, room, doc)
+    const provider = new WebsocketProvider(wsBase, room, doc, {
+      params: ticket ? { ticket } : {},
+    })
+    provider.on('connection-close', (ev) => {
+      if (ev && (ev.code === 4001 || ev.code === 4003)) {
+        provider.disconnect()
+      }
+    })
     return { provider, yMsg: doc.getArray('messages'), yAct: doc.getArray('activity') }
-  }, [room])
+  }, [room, ticket])
 
   useEffect(() => () => provider.destroy(), [provider])
 
@@ -38,7 +44,6 @@ export default function AulaChat({ room, userName, activeTab, onReady, onReactio
     return () => { yMsg.unobserve(upd); yAct.unobserve(updA) }
   }, [yMsg, yAct, onReaction])
 
-  // API para el aula + evento de entrada (una vez).
   useEffect(() => {
     const sendMessage = (text) => { if (text && text.trim()) yMsg.push([JSON.stringify({ text: text.trim(), user: userName, ts: Date.now() })]) }
     const logActivity = (kind, extra) => yAct.push([JSON.stringify({ kind, extra: extra || '', user: userName, ts: Date.now() })])
@@ -69,7 +74,6 @@ export default function AulaChat({ room, userName, activeTab, onReady, onReactio
     )
   }
 
-  // chat (por defecto)
   return (
     <div className="flex flex-col h-full min-h-0">
       <div ref={scrollRef} className="flex-1 overflow-y-auto p-3 space-y-2 text-[12px]">

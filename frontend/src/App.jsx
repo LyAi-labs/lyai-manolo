@@ -12,6 +12,7 @@ import Progreso from './pages/Progreso'
 import Clases from './pages/Clases'
 import Proximamente from './pages/Proximamente'
 import Aula from './pages/Aula'
+import EstudioIA from './pages/EstudioIA'
 
 export default function App() {
   return (
@@ -28,6 +29,7 @@ export default function App() {
           <Route path="/clases" element={<Clases />} />
           <Route path="/reservar" element={<Reservar />} />
           <Route path="/biblioteca" element={<Biblioteca />} />
+          <Route path="/estudio" element={<EstudioIA />} />
           <Route path="/delf" element={<Proximamente icon="award" tKey="delf" />} />
           <Route path="/progreso" element={<Progreso />} />
           <Route path="/leccion/:id" element={<Leccion />} />

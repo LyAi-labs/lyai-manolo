@@ -11,25 +11,33 @@ if (typeof window !== 'undefined' && !window.EXCALIDRAW_ASSET_PATH) {
 
 const COLORS = ['#4F46E5', '#e11d48', '#059669', '#d97706', '#0891b2', '#7c3aed']
 
-// Pizarra Excalidraw COMPARTIDA (Yjs + y-websocket → contenedor manolo-yjs).
-export default function AulaBoard({ room, userName, onReady }) {
+// Pizarra Excalidraw COMPARTIDA (Yjs + y-websocket con ws-ticket efímero 60 s).
+export default function AulaBoard({ room, userName, ticket, onReady }) {
   const [api, setApi] = useState(null)
   const [binding, setBinding] = useState(null)
   const containerRef = useRef(null)
   const apiRef = useRef(null)
   const offsetRef = useRef(0)
 
-  // Un Y.Doc + provider por sala.
+  // Un Y.Doc + provider por sala, autenticado con ws-ticket efímero (nunca el JWT largo).
   const { ydoc, yElements, yAssets, provider } = useMemo(() => {
     const ydoc = new Y.Doc()
     const yElements = ydoc.getArray('elements')
     const yAssets = ydoc.getMap('assets')
     const wsBase = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/collab'
-    const provider = new WebsocketProvider(wsBase, room, ydoc)
+    const provider = new WebsocketProvider(wsBase, room, ydoc, {
+      params: ticket ? { ticket } : {},
+    })
+    // Evitar bucle infinito de reconexión si el ticket caducó o no tiene permiso (revisión B-1).
+    provider.on('connection-close', (ev) => {
+      if (ev && (ev.code === 4001 || ev.code === 4003)) {
+        provider.disconnect()
+      }
+    })
     const color = COLORS[Math.floor(Math.random() * COLORS.length)]
     provider.awareness.setLocalStateField('user', { name: userName || 'Invitado', color, colorLight: color + '33' })
     return { ydoc, yElements, yAssets, provider }
-  }, [room, userName])
+  }, [room, userName, ticket])
 
   useEffect(() => () => { provider.destroy(); ydoc.destroy() }, [provider, ydoc])
 
@@ -45,8 +53,7 @@ export default function AulaBoard({ room, userName, onReady }) {
 
   useEffect(() => { apiRef.current = api }, [api])
 
-  // Inserta una flashcard (emoji + FR + traducción) en la pizarra → la sincroniza
-  // Yjs, así que aparece para ambos. Se expone al aula vía onReady.
+  // Exponer helpers al aula: insertar flashcard, refrescar tras cambio de modo y capturar PNG del canvas.
   useEffect(() => {
     if (!api || !onReady) return
     const insertFlashcard = (card) => {
@@ -63,7 +70,18 @@ export default function AulaBoard({ room, userName, onReady }) {
       ])
       a.updateScene({ elements: [...a.getSceneElements(), ...els] })
     }
-    onReady({ insertFlashcard })
+    const refresh = () => {
+      try { apiRef.current?.refresh?.() } catch { /* ignore */ }
+    }
+    const exportPng = () => {
+      try {
+        const canvas = containerRef.current?.querySelector('canvas.excalidraw__canvas')
+        return canvas ? canvas.toDataURL('image/png') : null
+      } catch {
+        return null
+      }
+    }
+    onReady({ insertFlashcard, refresh, exportPng })
   }, [api, onReady])
 
   const initialData = useMemo(() => ({ elements: yjsToExcalidraw(yElements), appState: { viewBackgroundColor: '#ffffff' } }), [yElements])

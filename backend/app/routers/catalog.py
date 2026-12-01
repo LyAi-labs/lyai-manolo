@@ -1,19 +1,92 @@
 import json
 import calendar as _cal
-from datetime import datetime, timedelta, date as date_cls
+from datetime import datetime, timedelta, date as date_cls, timezone
 from typing import Optional
+from zoneinfo import ZoneInfo
 
+import jwt
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from ..database import get_db
-from ..models import ClassType, Availability, Lesson, Vocab, LessonProgress, User, ClassReport, Booking
+from ..models import (
+    ClassType, Lesson, Vocab, LessonProgress, User, ClassReport, Booking, TeacherSchedule
+)
 from ..schemas import ClassTypeOut, LessonOut
 from ..curriculum import audio_slug
 from ..auth import get_current_user
 from ..config import settings
 
 router = APIRouter(tags=["catalog"])
+
+MADRID_TZ = ZoneInfo("Europe/Madrid")
+
+# Horario semanal por defecto de Manolo (hora Madrid). weekday(): 0=lunes … 6=domingo.
+DEFAULT_WEEK_SLOTS: dict[int, list[str]] = {
+    0: ["09:00", "10:00", "11:00", "12:00", "15:00", "16:00", "17:00", "18:00", "19:00", "20:00"],
+    1: ["09:00", "10:00", "11:00", "12:00", "15:00", "16:00", "17:00", "18:00", "19:00", "20:00"],
+    2: ["09:00", "10:00", "11:00", "12:00", "15:00", "16:00", "17:00", "18:00", "19:00", "20:00"],
+    3: ["09:00", "10:00", "11:00", "12:00", "15:00", "16:00", "17:00", "18:00", "19:00", "20:00"],
+    4: ["09:00", "10:00", "11:00", "12:00", "15:00", "16:00", "17:00", "18:00", "19:00"],
+    5: ["10:00", "11:00", "12:00"],
+    6: [],
+}
+
+
+def ref_today() -> date_cls:
+    raw = (settings.DEMO_TODAY or "").strip()
+    if raw:
+        try:
+            return datetime.strptime(raw, "%Y-%m-%d").date()
+        except ValueError:
+            pass
+    return datetime.now(MADRID_TZ).date()
+
+
+def get_week_slots(db: Session) -> dict[int, list[str]]:
+    out = {k: list(v) for k, v in DEFAULT_WEEK_SLOTS.items()}
+    rows = db.query(TeacherSchedule).all()
+    for r in rows:
+        if 0 <= r.dow <= 6:
+            try:
+                parsed = json.loads(r.slots_json or "[]")
+                if isinstance(parsed, list):
+                    out[r.dow] = sorted(str(x) for x in parsed)
+            except Exception:
+                pass
+    return out
+
+
+def ice_servers_config() -> list[dict]:
+    servers: list[dict] = []
+    stuns = [u.strip() for u in (settings.WEBRTC_STUN_URLS or "").split(",") if u.strip()]
+    if stuns:
+        servers.append({"urls": stuns})
+    if settings.WEBRTC_TURN_URL:
+        entry: dict = {"urls": [u.strip() for u in settings.WEBRTC_TURN_URL.split(",") if u.strip()]}
+        if settings.WEBRTC_TURN_USER:
+            entry["username"] = settings.WEBRTC_TURN_USER
+        if settings.WEBRTC_TURN_PASS:
+            entry["credential"] = settings.WEBRTC_TURN_PASS
+        servers.append(entry)
+    return servers
+
+
+def _authorize_aula(aula_id: str, user: User, db: Session) -> tuple[Booking | None, User | None]:
+    """Comprueba acceso al aula (evita IDOR). Si aula_id es numérico, exige ser dueño o profesor."""
+    is_teacher = user.role in ("admin", "teacher")
+    if aula_id.isdigit():
+        booking = db.get(Booking, int(aula_id))
+        if not booking:
+            raise HTTPException(status_code=404, detail="Clase no encontrada")
+        if not is_teacher and booking.user_id != user.id:
+            raise HTTPException(status_code=403, detail="No tienes acceso a esta clase")
+        student = db.get(User, booking.user_id) if booking.user_id else None
+        if student and student.role != "student":
+            student = None
+        return booking, student
+    # Sala no numérica (ej. demo o práctica): permitida a usuarios autenticados sin vincular memoria privada
+    return None, (user if user.role == "student" else None)
 
 
 @router.post("/lessons/{lesson_id}/complete")
@@ -36,7 +109,7 @@ def my_progress(user: User = Depends(get_current_user), db: Session = Depends(ge
 @router.get("/me/progress/weekly")
 def weekly_progress(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     """Lecciones completadas por día en los últimos 7 días (desde completed_at)."""
-    today = datetime.utcnow().date()
+    today = ref_today()
     days = [today - timedelta(days=i) for i in range(6, -1, -1)]
     counts = {d.isoformat(): 0 for d in days}
     for p in db.query(LessonProgress).filter_by(user_id=user.id).all():
@@ -64,25 +137,6 @@ def class_types(db: Session = Depends(get_db)):
     return db.query(ClassType).all()
 
 
-# Horario semanal de Manolo (hora Madrid). weekday(): 0=lunes … 6=domingo.
-WEEK_SLOTS = {
-    0: ["09:00", "10:00", "11:00", "12:00", "15:00", "16:00", "17:00", "18:00", "19:00", "20:00"],
-    1: ["09:00", "10:00", "11:00", "12:00", "15:00", "16:00", "17:00", "18:00", "19:00", "20:00"],
-    2: ["09:00", "10:00", "11:00", "12:00", "15:00", "16:00", "17:00", "18:00", "19:00", "20:00"],
-    3: ["09:00", "10:00", "11:00", "12:00", "15:00", "16:00", "17:00", "18:00", "19:00", "20:00"],
-    4: ["09:00", "10:00", "11:00", "12:00", "15:00", "16:00", "17:00", "18:00", "19:00"],
-    5: ["10:00", "11:00", "12:00"],
-    6: [],
-}
-
-
-def _ref_today() -> date_cls:
-    try:
-        return datetime.strptime(settings.DEMO_TODAY, "%Y-%m-%d").date()
-    except ValueError:
-        return datetime.utcnow().date()
-
-
 def _booked_for(db: Session, date_str: str) -> set:
     rows = (
         db.query(Booking)
@@ -93,17 +147,19 @@ def _booked_for(db: Session, date_str: str) -> set:
 
 
 @router.get("/availability")
-def availability(date: str = settings.DEMO_TODAY, db: Session = Depends(get_db)):
+def availability(date: Optional[str] = None, db: Session = Depends(get_db)):
     """Horas de un día = horario de Manolo menos lo ya reservado (pending/confirmed)."""
+    target = (date or "").strip() or ref_today().isoformat()
     try:
-        d = datetime.strptime(date, "%Y-%m-%d").date()
+        d = datetime.strptime(target, "%Y-%m-%d").date()
     except ValueError:
-        return {"date": date, "slots": []}
-    if d < _ref_today():
-        return {"date": date, "slots": []}
-    booked = _booked_for(db, date)
-    slots = [{"time": t, "is_booked": t in booked} for t in WEEK_SLOTS.get(d.weekday(), [])]
-    return {"date": date, "slots": slots}
+        return {"date": target, "slots": []}
+    if d < ref_today():
+        return {"date": target, "slots": []}
+    week_slots = get_week_slots(db)
+    booked = _booked_for(db, target)
+    slots = [{"time": t, "is_booked": t in booked} for t in week_slots.get(d.weekday(), [])]
+    return {"date": target, "slots": slots}
 
 
 @router.get("/availability/month")
@@ -114,7 +170,8 @@ def availability_month(ym: str, db: Session = Depends(get_db)):
         ndays = _cal.monthrange(year, month)[1]
     except (ValueError, _cal.IllegalMonthError):
         return {"month": ym, "days": []}
-    today = _ref_today()
+    today = ref_today()
+    week_slots = get_week_slots(db)
     booked_by_date: dict[str, set] = {}
     rows = (
         db.query(Booking)
@@ -127,7 +184,7 @@ def availability_month(ym: str, db: Session = Depends(get_db)):
     for dnum in range(1, ndays + 1):
         d = date_cls(year, month, dnum)
         ds = d.isoformat()
-        total = WEEK_SLOTS.get(d.weekday(), [])
+        total = week_slots.get(d.weekday(), [])
         free = [t for t in total if t not in booked_by_date.get(ds, set())]
         if d < today or not total:
             state = "none"
@@ -178,13 +235,42 @@ def lesson_vocab(lesson_id: int, db: Session = Depends(get_db)):
 
 
 @router.get("/aula/{aula_id}")
-def aula(aula_id: str):
+def aula(aula_id: str, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    booking, student = _authorize_aula(aula_id, user, db)
+    title = "Clase 1-a-1 · con Manolo"
+    if booking:
+        ct = booking.class_type.name if booking.class_type else "Clase"
+        lvl = f" {booking.level}" if booking.level else ""
+        stu_name = f" · {student.name}" if student else ""
+        title = f"{ct}{lvl}{stu_name}"
     return {
         "room": f"AulaFrancesManolo-{aula_id}",
-        "title": "Conversación A2 · con Manolo",
-        "resources": [
-            {"id": 1, "title": "Les salutations", "src": "TV5Monde · audio A1", "kind": "audio"},
-            {"id": 2, "title": "Ficha: le verbe être", "src": "Liveworksheet · interactivo", "kind": "worksheet"},
-            {"id": 3, "title": "Vocab: la classe", "src": "Quizlet · 20 tarjetas", "kind": "vocab"},
-        ],
+        "room_key": str(aula_id),
+        "title": title,
+        "booking_id": booking.id if booking else None,
+        "student_id": student.id if student else None,
+        "student_name": student.name if student else None,
+        "ice_servers": ice_servers_config(),
+    }
+
+
+@router.post("/aula/{aula_id}/ws-ticket")
+def aula_ws_ticket(aula_id: str, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Emite un ticket efímero HS256 (60 s) ligado a sala+usuario+rol para Yjs y WebRTC."""
+    _authorize_aula(aula_id, user, db)
+    exp = datetime.now(timezone.utc) + timedelta(seconds=60)
+    payload = {
+        "kind": "ws_ticket",
+        "sub": str(user.id),
+        "name": user.name,
+        "role": user.role,
+        "room": str(aula_id),
+        "exp": int(exp.timestamp()),
+    }
+    ticket = jwt.encode(payload, settings.JWT_SECRET, algorithm="HS256")
+    return {
+        "ticket": ticket,
+        "expires_in": 60,
+        "room": str(aula_id),
+        "ice_servers": ice_servers_config(),
     }

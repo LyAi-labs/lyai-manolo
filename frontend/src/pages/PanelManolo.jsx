@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
-  CalendarClock, Upload, Clock, Plus, Video, ArrowLeft, Coffee,
+  CalendarClock, Upload, Clock, Plus, Video, ArrowLeft, Coffee, Brain,
   UserPlus, X, KeyRound, BookOpen, Check, Lightbulb, ChevronRight, Sparkles, SlidersHorizontal,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
   getAdminStats, getAdminToday, getStudents, createStudent, getStudentProgress, finalizeClass,
   getPendingBookings, confirmBooking, rejectBooking, getStudentSkills, setStudentSkills,
+  getAdminSchedule, updateAdminSchedule, createStudySource,
 } from '../lib/api'
 import { localizeTypeLabel } from '../i18n/labels'
 import MaterialView from '../components/MaterialView'
@@ -29,6 +30,8 @@ export default function PanelManolo() {
   const [pending, setPending] = useState([])
   const [busy, setBusy] = useState(null)
   const [modalOpen, setModalOpen] = useState(false)
+  const [scheduleOpen, setScheduleOpen] = useState(false)
+  const [uploadOpen, setUploadOpen] = useState(false)
   const [prep, setPrep] = useState(null)
 
   const typeL = (s) => localizeTypeLabel(s, i18n.language)
@@ -86,9 +89,9 @@ export default function PanelManolo() {
         <Stat value={stats?.materials ?? '—'} label={t('panel.statMaterial')} color="text-coral-500" />
       </div>
 
-      {/* Agenda + reservas/insight */}
+      {/* Agenda + reservas/insight (min-w-0 en hijos de grid evita overflow +14px en móvil · M-07) */}
       <div className="grid lg:grid-cols-3 gap-4 mt-4">
-        <div className="lg:col-span-2 rounded-2xl bg-white ring-1 ring-slate-100 p-4 shadow-soft">
+        <div className="lg:col-span-2 min-w-0 rounded-2xl bg-white ring-1 ring-slate-100 p-4 shadow-soft">
           <div className="text-[12px] font-bold text-slate-700 mb-3">{t('panel.agendaTitle')}</div>
           <div className="space-y-2.5">
             {today.length === 0 && <div className="text-[13px] text-slate-400">—</div>}
@@ -112,7 +115,7 @@ export default function PanelManolo() {
           </div>
         </div>
 
-        <div className="space-y-4">
+        <div className="space-y-4 min-w-0">
           {pending.length > 0 && (
             <div className="rounded-2xl bg-gold-100 ring-1 ring-gold-400/40 p-4">
               <div className="text-[11px] font-bold text-gold-600 flex items-center gap-1.5 mb-2"><Clock className="w-3.5 h-3.5" />{t('panel.pendingTitle')} ({pending.length})</div>
@@ -156,14 +159,20 @@ export default function PanelManolo() {
         </div>
       </div>
 
-      <div className="mt-4 flex gap-2">
-        <button className="flex-1 bg-white ring-1 ring-slate-200 text-slate-700 text-sm font-semibold rounded-xl py-3 flex items-center justify-center gap-2"><CalendarClock className="w-4 h-4" />{t('panel.availability')}</button>
-        <button className="flex-1 bg-brand-600 text-white text-sm font-semibold rounded-xl py-3 flex items-center justify-center gap-2"><Upload className="w-4 h-4" />{t('panel.upload')}</button>
+      <div className="mt-4 flex flex-col sm:flex-row gap-2">
+        <button onClick={() => setScheduleOpen(true)} className="flex-1 bg-white ring-1 ring-slate-200 hover:ring-brand-300 text-slate-700 text-sm font-semibold rounded-xl py-3 flex items-center justify-center gap-2">
+          <CalendarClock className="w-4 h-4 text-brand-600" />{t('panel.availability')}
+        </button>
+        <button onClick={() => setUploadOpen(true)} className="flex-1 bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold rounded-xl py-3 flex items-center justify-center gap-2">
+          <Upload className="w-4 h-4" />{t('panel.upload')}
+        </button>
       </div>
 
       {modalOpen && (
         <NuevoAlumnoModal onClose={() => setModalOpen(false)} onCreated={() => { refreshStudents(); getAdminStats().then(setStats).catch(() => {}) }} />
       )}
+      {scheduleOpen && <HorarioModal onClose={() => setScheduleOpen(false)} />}
+      {uploadOpen && <SubirMaterialModal students={students} onClose={() => setUploadOpen(false)} />}
       {prep && <PrepModal prep={prep} onClose={() => setPrep(null)} />}
     </div>
   )
@@ -267,13 +276,16 @@ function PrepModal({ prep, onClose }) {
                 <button onClick={() => setMode('finalize')} className="mt-4 w-full bg-brand-600 text-white text-sm font-bold rounded-xl py-3 flex items-center justify-center gap-2">
                   <Sparkles className="w-4 h-4" /> {t('panel.finalize')}
                 </button>
+                <Link to={`/estudio?student=${student.id}`} onClick={onClose} className="mt-2 w-full bg-brand-50 text-brand-700 ring-1 ring-brand-200 text-sm font-bold rounded-xl py-2.5 flex items-center justify-center gap-2">
+                  <Brain className="w-4 h-4" /> {t('panel.openStudyMemory')}
+                </Link>
                 <button onClick={onClose} className="mt-2 w-full text-slate-500 text-sm font-semibold py-2">{t('common.close')}</button>
               </>
             ) : (
               <>
                 <div className="flex items-center gap-1.5 text-[13px] font-bold text-slate-800"><SlidersHorizontal className="w-4 h-4 text-coral-500" /> {t('panel.skills.evalTitle')}</div>
                 <p className="text-[11px] text-slate-400 mt-0.5 mb-4">{t('panel.skills.evalNote')}</p>
-                <div className="space-y-4">
+                <div className="space-y-4 min-w-0">
                   {SKILLS.map((sk) => (
                     <div key={sk.key}>
                       <div className="flex items-center justify-between mb-1.5">
@@ -392,6 +404,149 @@ function NuevoAlumnoModal({ onClose, onCreated }) {
             {error && <div className="rounded-xl bg-coral-50 ring-1 ring-coral-200 text-coral-600 text-[13px] px-3 py-2">{error}</div>}
             <button disabled={saving} className="w-full bg-brand-600 text-white text-sm font-bold rounded-xl py-3 disabled:opacity-60">{saving ? t('panel.creating') : t('panel.createAccount')}</button>
             <p className="text-center text-[11px] text-slate-400">{t('panel.autoPassword')}</p>
+          </form>
+        )}
+      </div>
+    </div>
+  )
+}
+
+const ALL_HOURS = ['08:00', '09:00', '10:00', '11:00', '12:00', '13:00', '15:00', '16:00', '17:00', '18:00', '19:00', '20:00', '21:00']
+
+function HorarioModal({ onClose }) {
+  const { t } = useTranslation()
+  const wk = t('reservar.wk', { returnObjects: true })
+  const dayLabels = Array.isArray(wk) ? wk : ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
+  const [days, setDays] = useState([])
+  const [saving, setSaving] = useState(false)
+  const [saved, setSaved] = useState(false)
+
+  useEffect(() => {
+    getAdminSchedule().then((r) => setDays(r.days || [])).catch(() => {})
+  }, [])
+
+  function toggleSlot(dow, hour) {
+    setDays((prev) => prev.map((d) => {
+      if (d.dow !== dow) return d
+      const has = d.slots.includes(hour)
+      const next = has ? d.slots.filter((x) => x !== hour) : [...d.slots, hour].sort()
+      return { ...d, slots: next }
+    }))
+  }
+
+  async function save() {
+    setSaving(true)
+    try {
+      await updateAdminSchedule(days)
+      setSaved(true)
+      setTimeout(() => setSaved(false), 2000)
+    } catch { /* ignore */ } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/40 grid place-items-end sm:place-items-center p-0 sm:p-6" onClick={onClose}>
+      <div className="w-full sm:max-w-xl bg-white rounded-t-3xl sm:rounded-2xl p-5 shadow-2xl max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between mb-3">
+          <div className="font-extrabold text-lg flex items-center gap-2"><CalendarClock className="w-5 h-5 text-brand-600" />{t('panel.scheduleTitle')}</div>
+          <button onClick={onClose} className="text-slate-400"><X className="w-5 h-5" /></button>
+        </div>
+        <p className="text-[12px] text-slate-400 mb-4">{t('panel.scheduleSub')}</p>
+        <div className="space-y-3">
+          {days.map((d) => (
+            <div key={d.dow} className="rounded-xl bg-slate-50 ring-1 ring-slate-200/80 p-3">
+              <div className="text-[12px] font-bold text-slate-700 mb-2">{dayLabels[d.dow]}</div>
+              <div className="flex flex-wrap gap-1.5">
+                {ALL_HOURS.map((h) => {
+                  const on = d.slots.includes(h)
+                  return (
+                    <button key={h} type="button" onClick={() => toggleSlot(d.dow, h)}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors ${on ? 'bg-brand-600 text-white' : 'bg-white ring-1 ring-slate-200 text-slate-400 hover:text-slate-700'}`}>
+                      {h}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          ))}
+        </div>
+        <button onClick={save} disabled={saving} className="mt-4 w-full bg-brand-600 text-white text-sm font-bold rounded-xl py-3 flex items-center justify-center gap-2 disabled:opacity-60">
+          <Check className="w-4 h-4" /> {saved ? t('panel.scheduleSaved') : (saving ? t('panel.skills.saving') : t('panel.scheduleSave'))}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+function SubirMaterialModal({ students, onClose }) {
+  const { t } = useTranslation()
+  const [title, setTitle] = useState('')
+  const [category, setCategory] = useState('gramatica')
+  const [studentId, setStudentId] = useState('')
+  const [content, setContent] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [done, setDone] = useState(false)
+
+  async function submit(e) {
+    e.preventDefault()
+    setSaving(true)
+    try {
+      await createStudySource({
+        title: title.trim(),
+        category,
+        content: content.trim(),
+        student_id: studentId ? Number(studentId) : null,
+      })
+      setDone(true)
+    } catch { /* ignore */ } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/40 grid place-items-end sm:place-items-center p-0 sm:p-6" onClick={onClose}>
+      <div className="w-full sm:max-w-lg bg-white rounded-t-3xl sm:rounded-2xl p-5 shadow-2xl max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between mb-3">
+          <div className="font-extrabold text-lg flex items-center gap-2"><Upload className="w-5 h-5 text-brand-600" />{t('panel.uploadTitle')}</div>
+          <button onClick={onClose} className="text-slate-400"><X className="w-5 h-5" /></button>
+        </div>
+        {done ? (
+          <div className="text-center py-6">
+            <div className="rounded-xl bg-emerald-50 ring-1 ring-emerald-200 text-emerald-700 text-sm font-semibold p-3 mb-4">✓ {t('panel.uploadSaved')}</div>
+            <button onClick={onClose} className="w-full bg-brand-600 text-white text-sm font-bold rounded-xl py-3">{t('common.done')}</button>
+          </div>
+        ) : (
+          <form onSubmit={submit} className="space-y-3">
+            <div>
+              <label className="text-[11px] font-semibold text-slate-500">{t('estudio.sourceTitleLabel')}</label>
+              <input required value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t('estudio.sourceTitlePh')} className="mt-1 w-full rounded-xl bg-slate-50 ring-1 ring-slate-200 px-3 py-2 text-sm" />
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="text-[11px] font-semibold text-slate-500">{t('estudio.categoryLabel')}</label>
+                <select value={category} onChange={(e) => setCategory(e.target.value)} className="mt-1 w-full rounded-xl bg-slate-50 ring-1 ring-slate-200 px-3 py-2 text-sm">
+                  <option value="gramatica">{t('estudio.catGram')}</option>
+                  <option value="vocabulario">{t('estudio.catVocab')}</option>
+                  <option value="lectura">{t('estudio.catLectura')}</option>
+                  <option value="nota">{t('estudio.catNota')}</option>
+                </select>
+              </div>
+              <div>
+                <label className="text-[11px] font-semibold text-slate-500">{t('panel.uploadTarget')}</label>
+                <select value={studentId} onChange={(e) => setStudentId(e.target.value)} className="mt-1 w-full rounded-xl bg-slate-50 ring-1 ring-slate-200 px-3 py-2 text-sm">
+                  <option value="">{t('estudio.allStudents')}</option>
+                  {students.map((s) => <option key={s.id} value={s.id}>{s.name} ({s.level || 'A1'})</option>)}
+                </select>
+              </div>
+            </div>
+            <div>
+              <label className="text-[11px] font-semibold text-slate-500">{t('estudio.contentLabel')}</label>
+              <textarea required rows={5} value={content} onChange={(e) => setContent(e.target.value)} placeholder={t('estudio.contentPh')} className="mt-1 w-full rounded-xl bg-slate-50 ring-1 ring-slate-200 p-3 text-sm" />
+            </div>
+            <button disabled={saving} className="w-full bg-brand-600 text-white text-sm font-bold rounded-xl py-3 disabled:opacity-60">
+              {saving ? t('panel.skills.saving') : t('estudio.saveSourceBtn')}
+            </button>
           </form>
         )}
       </div>

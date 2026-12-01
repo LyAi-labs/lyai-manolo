@@ -8,15 +8,20 @@ class Settings(BaseSettings):
     JWT_SECRET: str = "dev-secret-change-me"
     JWT_EXPIRE_MIN: int = 60 * 24 * 7  # 7 días
     GEMINI_API_KEY: str = ""
-    GEMINI_MODEL: str = "gemini-flash-latest"
-    # Fecha "hoy" fija para que el demo cuadre con los datos sembrados.
-    DEMO_TODAY: str = "2026-07-24"
+    GEMINI_MODEL: str = "gemini-flash-lite-latest"
+    GEMINI_FALLBACK_MODELS: str = "gemini-flash-latest,gemini-3-flash-preview"
+    # Vacío por defecto = fecha real (Europe/Madrid). Fijar YYYY-MM-DD solo para demos.
+    DEMO_TODAY: str = ""
 
-    # Telegram (bot @LyAipa) — avisos de reserva + confirmación por botón.
-    # El token se lee del fichero montado (single source); los chat_id y el
-    # secreto del webhook llegan por env desde .env.
+    # WebRTC ICE servers (STUN público por defecto; TURN opcional vía env).
+    WEBRTC_STUN_URLS: str = "stun:stun.l.google.com:19302,stun:stun1.l.google.com:19302"
+    WEBRTC_TURN_URL: str = ""
+    WEBRTC_TURN_USER: str = ""
+    WEBRTC_TURN_PASS: str = ""
+
+    # Telegram dedicado (bot propio de Aula Francés — nunca compartir @LyAipa_bot).
     TG_BOT_TOKEN: str = ""
-    TG_BOT_TOKEN_FILE: str = "/run/secrets/tg_bot_token"
+    TG_BOT_TOKEN_FILE: str = ""
     TG_MANOLO_CHAT_ID: str = ""
     TG_IGNACIO_CHAT_ID: str = ""
     TG_WEBHOOK_SECRET: str = ""

@@ -8,7 +8,11 @@ import { getClassTypes, getAvailability, getAvailabilityMonth, createBooking, ge
 import { localizeClassType } from '../i18n/labels'
 import { TEACHER_AVATAR } from '../lib/brand'
 
-const REF_MONTH = '2026-07' // mes de referencia (DEMO_TODAY)
+function currentYearMonth() {
+  const n = new Date()
+  return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}`
+}
+const REF_MONTH = currentYearMonth() // mes real actual (M-03)
 const typeMeta = {
   conv: { icon: Video, tile: 'bg-brand-100 text-brand-600', chip: 'bg-brand-100 text-brand-700', ring: 'ring-brand-500 bg-brand-50/50' },
   gram: { icon: BookOpen, tile: 'bg-emerald-50 text-emerald-600', chip: 'bg-emerald-50 text-emerald-600', ring: 'ring-brand-500 bg-brand-50/50' },

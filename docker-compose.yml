@@ -28,22 +28,25 @@ services:
       DATABASE_URL: postgresql+psycopg2://${DB_USER}:${DB_PASSWORD}@manolo-postgres:5432/${DB_NAME}
       JWT_SECRET: ${JWT_SECRET}
       GEMINI_API_KEY: ${GEMINI_API_KEY}
+      DEMO_TODAY: ${DEMO_TODAY:-}
+      TG_BOT_TOKEN: ${TG_BOT_TOKEN:-}
       TG_MANOLO_CHAT_ID: ${TG_MANOLO_CHAT_ID}
       TG_IGNACIO_CHAT_ID: ${TG_IGNACIO_CHAT_ID}
       TG_WEBHOOK_SECRET: ${TG_WEBHOOK_SECRET}
-    volumes:
-      # Token del bot @LyAipa en solo-lectura (single source con lyai-monitoring).
-      - /opt/lyai/app/lyai-monitoring/tg_bot_token:/run/secrets/tg_bot_token:ro
+    # Nota M-04: @LyAipa_bot (lyai-monitoring/tg_bot_token) desmontado para no interferir con lyai-ski.
+    # Cuando se cree un bot dedicado en @BotFather, fijar TG_BOT_TOKEN en .env.
     depends_on:
       manolo-postgres:
         condition: service_healthy
     networks: [manolo_net, traefik_traefik]
 
-  # Colaboración en tiempo real de la pizarra (Yjs · y-websocket).
+  # Colaboración en tiempo real: pizarra/chat Yjs + señalización WebRTC 1-a-1 (con JWT ws-ticket).
   manolo-yjs:
     build: ./collab
     container_name: manolo-yjs
     restart: unless-stopped
+    environment:
+      JWT_SECRET: ${JWT_SECRET}
     networks: [traefik_traefik]
 
 networks:

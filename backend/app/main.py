@@ -6,9 +6,9 @@ from sqlalchemy.exc import OperationalError
 
 from .database import Base, engine
 from .seed import run_seed, run_curriculum_seed
-from .routers import auth, catalog, bookings, admin, telegram, progress
+from .routers import auth, catalog, bookings, admin, telegram, progress, study
 
-app = FastAPI(title="Aula Francés API", version="0.1.0")
+app = FastAPI(title="Aula Francés API", version="0.2.0")
 
 app.add_middleware(
     CORSMiddleware,
@@ -28,7 +28,7 @@ def on_startup():
             break
         except OperationalError:
             time.sleep(2)
-    # Migración ligera: añadir columna username si la tabla ya existía sin ella.
+    # Migración ligera idempotente en tablas existentes.
     try:
         from sqlalchemy import text
         with engine.begin() as conn:
@@ -48,6 +48,7 @@ app.include_router(bookings.router, prefix="/api")
 app.include_router(admin.router, prefix="/api")
 app.include_router(telegram.router, prefix="/api")
 app.include_router(progress.router, prefix="/api")
+app.include_router(study.router, prefix="/api")
 
 
 @app.get("/api/health")
