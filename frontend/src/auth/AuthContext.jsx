@@ -31,8 +31,15 @@ export function AuthProvider({ children }) {
     }
   }, [])
 
-  const login = async (identifier, password) => {
-    const u = await api.login(identifier, password)
+  const login = async (identifier, password, asRole) => {
+    const u = await api.login(identifier, password, asRole)
+    applyLang(u)
+    setUser(u)
+    return u
+  }
+
+  const switchRole = async (asRole) => {
+    const u = await api.switchRole(asRole)
     applyLang(u)
     setUser(u)
     return u
@@ -43,7 +50,7 @@ export function AuthProvider({ children }) {
     setUser(null)
   }
 
-  return <AuthCtx.Provider value={{ user, login, logout }}>{children}</AuthCtx.Provider>
+  return <AuthCtx.Provider value={{ user, login, logout, switchRole }}>{children}</AuthCtx.Provider>
 }
 
 export const useAuth = () => useContext(AuthCtx)

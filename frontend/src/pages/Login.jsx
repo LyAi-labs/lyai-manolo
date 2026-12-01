@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
-import { LogIn, Mail, Lock, Eye, EyeOff, Video, Library, TrendingUp, ShieldCheck, GraduationCap, Award, KeyRound } from 'lucide-react'
+import { LogIn, Mail, Lock, Eye, EyeOff, Video, Library, TrendingUp, ShieldCheck, GraduationCap, Award, KeyRound, BookOpen } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../auth/AuthContext'
 import LangSwitch from '../components/LangSwitch'
@@ -13,18 +13,19 @@ export default function Login() {
   const navigate = useNavigate()
   const [identifier, setIdentifier] = useState('')
   const [password, setPassword] = useState('')
+  const [asRole, setAsRole] = useState('teacher') // 'teacher' | 'student' (solo aplica si la cuenta es admin/teacher)
   const [showPw, setShowPw] = useState(false)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
 
-  if (user) return <Navigate to="/" replace />
+  if (user) return <Navigate to={ADMIN_ROLES.includes(user.role) ? '/profe' : '/'} replace />
 
   async function submit(e) {
     e.preventDefault()
     setError('')
     setLoading(true)
     try {
-      const u = await login(identifier.trim(), password)
+      const u = await login(identifier.trim(), password, asRole)
       navigate(ADMIN_ROLES.includes(u.role) ? '/profe' : '/', { replace: true })
     } catch (err) {
       setError(err.message === 'invalid_credentials' ? t('login.invalidCreds') : t('login.failed'))
@@ -88,6 +89,32 @@ export default function Login() {
                 <button type="button" onClick={() => setShowPw((v) => !v)} className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400" aria-label={t('login.password')}>
                   {showPw ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
+              </div>
+              <div className="pt-1">
+                <div className="text-[11px] font-bold text-slate-500 mb-1.5 flex items-center justify-between">
+                  <span>{t('login.enterAs')}</span>
+                  <span className="font-normal text-slate-400">{t('login.asHint')}</span>
+                </div>
+                <div className="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-xl">
+                  <button
+                    type="button"
+                    onClick={() => setAsRole('teacher')}
+                    className={`py-2 rounded-lg text-[12.5px] font-bold flex items-center justify-center gap-1.5 transition-colors ${
+                      asRole === 'teacher' ? 'bg-coral-600 text-white shadow-soft' : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    <GraduationCap className="w-4 h-4" /> {t('login.asTeacher')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAsRole('student')}
+                    className={`py-2 rounded-lg text-[12.5px] font-bold flex items-center justify-center gap-1.5 transition-colors ${
+                      asRole === 'student' ? 'bg-brand-600 text-white shadow-soft' : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    <BookOpen className="w-4 h-4" /> {t('login.asStudent')}
+                  </button>
+                </div>
               </div>
               {error && <div className="rounded-xl bg-coral-50 ring-1 ring-coral-200 text-coral-600 text-[13px] px-3 py-2">{error}</div>}
               <button disabled={loading} className="w-full h-12 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-[15px] shadow-soft disabled:opacity-60 flex items-center justify-center gap-2">

@@ -1,4 +1,4 @@
-from typing import Optional
+from typing import Literal, Optional
 from pydantic import BaseModel, ConfigDict
 
 
@@ -9,6 +9,8 @@ class UserOut(BaseModel):
     username: Optional[str] = None
     name: str
     role: str
+    real_role: Optional[str] = None
+    can_switch_role: bool = False
     level: Optional[str] = None
     streak: int = 0
     lessons_done: int = 0
@@ -19,6 +21,11 @@ class UserOut(BaseModel):
 class LoginIn(BaseModel):
     identifier: str  # email o nombre de usuario
     password: str
+    as_role: Optional[Literal["teacher", "student"]] = None
+
+
+class SwitchRoleIn(BaseModel):
+    as_role: Literal["teacher", "student"]
 
 
 class LangIn(BaseModel):

@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from ..database import get_db
 from ..models import User, Lesson, LessonProgress, Booking, DailyStudy, SkillRating
-from ..auth import get_current_user
+from ..auth import get_current_user, is_effective_teacher
 
 router = APIRouter(tags=["progress"])
 
@@ -216,7 +216,7 @@ def get_skills(
     admin: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    if admin.role not in ("admin", "teacher"):
+    if not is_effective_teacher(admin):
         raise HTTPException(status_code=403, detail="Solo el profesor")
     row = db.query(SkillRating).filter_by(user_id=student_id).first()
     return {
@@ -235,7 +235,7 @@ def set_skills(
     admin: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    if admin.role not in ("admin", "teacher"):
+    if not is_effective_teacher(admin):
         raise HTTPException(status_code=403, detail="Solo el profesor")
     stu = db.get(User, student_id)
     if not stu:

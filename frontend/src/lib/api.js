@@ -68,16 +68,24 @@ async function del(path) {
   return handle(res, path)
 }
 
-export async function login(identifier, password) {
+export async function login(identifier, password, asRole) {
+  const body = { identifier, password }
+  if (asRole) body.as_role = asRole
   const res = await fetch(BASE + '/auth/login', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ identifier, password }),
+    body: JSON.stringify(body),
   })
   if (res.status === 401) throw new Error('invalid_credentials')
   if (!res.ok) throw new Error('login_failed')
   const data = await res.json()
   setToken(data.access_token)
+  return data.user
+}
+
+export async function switchRole(asRole) {
+  const data = await post('/auth/switch-role', { as_role: asRole })
+  if (data?.access_token) setToken(data.access_token)
   return data.user
 }
 

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
-import { Home, CalendarDays, Library, User, Shield, LogOut, Radio, Award, TrendingUp, ChevronDown, Brain } from 'lucide-react'
+import { Home, CalendarDays, Library, User, Shield, LogOut, Radio, Award, TrendingUp, ArrowLeftRight, Brain } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../auth/AuthContext'
 import { getWeeklyProgress } from '../lib/api'
@@ -44,9 +44,11 @@ function Brand({ compact = false }) {
 
 export default function Layout() {
   const { t } = useTranslation()
-  const { user, logout } = useAuth()
+  const { user, logout, switchRole } = useAuth()
   const navigate = useNavigate()
   const isAdmin = ADMIN_ROLES.includes(user?.role)
+  const canSwitch = !!user?.can_switch_role
+  const [switching, setSwitching] = useState(false)
   const manolo = isManolo(user)
   const initial = user?.name?.charAt(0) || 'A'
   const firstName = (user?.name || '').split(' ')[0] || '—'
@@ -60,6 +62,18 @@ export default function Layout() {
   function doLogout() {
     logout()
     navigate('/login', { replace: true })
+  }
+
+  async function doSwitchRole() {
+    if (!canSwitch || switching) return
+    setSwitching(true)
+    try {
+      const target = isAdmin ? 'student' : 'teacher'
+      const u = await switchRole(target)
+      navigate(ADMIN_ROLES.includes(u.role) ? '/profe' : '/', { replace: true })
+    } catch { /* ignore */ } finally {
+      setSwitching(false)
+    }
   }
 
   const NavItem = ({ to, label, icon: Icon, end, badge }) => (
@@ -141,7 +155,7 @@ export default function Layout() {
           </NavLink>
         )}
 
-        {/* Identidad + salir */}
+        {/* Identidad + selector Profesor/Alumno (solo Manolo/Ignacio) + salir */}
         <div className="mt-auto pt-4">
           <div className={`flex items-center gap-2.5 rounded-2xl p-2.5 ring-1 ${isAdmin ? 'bg-coral-50/60 ring-coral-100' : 'bg-brand-50/60 ring-brand-100'}`}>
             <IdentityAvatar />
@@ -151,8 +165,21 @@ export default function Layout() {
                 {isAdmin ? t('role.teacher').toUpperCase() : `${t('role.student').toUpperCase()}${user?.level ? ' · ' + user.level : ''}`}
               </div>
             </div>
-            <ChevronDown className="w-4 h-4 text-slate-300 shrink-0" />
           </div>
+          {canSwitch && (
+            <button
+              onClick={doSwitchRole}
+              disabled={switching}
+              className={`mt-2 w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-[12px] font-bold ring-1 transition-colors disabled:opacity-60 ${
+                isAdmin
+                  ? 'bg-brand-50 text-brand-700 ring-brand-200 hover:bg-brand-100'
+                  : 'bg-coral-50 text-coral-700 ring-coral-200 hover:bg-coral-100'
+              }`}
+            >
+              <ArrowLeftRight className="w-3.5 h-3.5" />
+              {isAdmin ? t('role.switchToStudent') : t('role.switchToTeacher')}
+            </button>
+          )}
           <button onClick={doLogout} className="flex items-center gap-2 px-3 py-2 mt-1 rounded-xl text-[12px] text-slate-400 hover:bg-slate-50 w-full">
             <LogOut className="w-4 h-4" /> {t('nav.logout', { name: firstName })}
           </button>
@@ -163,6 +190,18 @@ export default function Layout() {
       <header className="lg:hidden sticky top-0 z-30 bg-white/90 backdrop-blur border-b border-slate-100 flex items-center justify-between px-4 h-14">
         <Brand compact />
         <div className="flex items-center gap-2">
+          {canSwitch && (
+            <button
+              onClick={doSwitchRole}
+              disabled={switching}
+              className={`text-[11px] font-bold px-2.5 py-1 rounded-full ring-1 flex items-center gap-1 ${
+                isAdmin ? 'bg-brand-50 text-brand-700 ring-brand-200' : 'bg-coral-50 text-coral-700 ring-coral-200'
+              }`}
+            >
+              <ArrowLeftRight className="w-3 h-3" />
+              {isAdmin ? t('role.switchShortStudent') : t('role.switchShortTeacher')}
+            </button>
+          )}
           <LangSwitch />
           {isAdmin ? (
             <NavLink to="/profe" className="text-coral-600" aria-label={t('sidebar.teacherCard')}><Shield className="w-5 h-5" /></NavLink>

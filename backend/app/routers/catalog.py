@@ -14,7 +14,7 @@ from ..models import (
 )
 from ..schemas import ClassTypeOut, LessonOut
 from ..curriculum import audio_slug
-from ..auth import get_current_user
+from ..auth import get_current_user, effective_role, is_effective_teacher, is_real_teacher
 from ..config import settings
 
 router = APIRouter(tags=["catalog"])
@@ -73,8 +73,8 @@ def ice_servers_config() -> list[dict]:
 
 
 def _authorize_aula(aula_id: str, user: User, db: Session) -> tuple[Booking | None, User | None]:
-    """Comprueba acceso al aula (evita IDOR). Si aula_id es numérico, exige ser dueño o profesor."""
-    is_teacher = user.role in ("admin", "teacher")
+    """Comprueba acceso al aula (evita IDOR). Si aula_id es numérico, exige ser dueño o profesor real."""
+    is_teacher = is_real_teacher(user)
     if aula_id.isdigit():
         booking = db.get(Booking, int(aula_id))
         if not booking:
@@ -85,8 +85,8 @@ def _authorize_aula(aula_id: str, user: User, db: Session) -> tuple[Booking | No
         if student and student.role != "student":
             student = None
         return booking, student
-    # Sala no numérica (ej. demo o práctica): permitida a usuarios autenticados sin vincular memoria privada
-    return None, (user if user.role == "student" else None)
+    # Sala no numérica (ej. demo o práctica): permitida a usuarios autenticados
+    return None, (None if is_effective_teacher(user) else user)
 
 
 @router.post("/lessons/{lesson_id}/complete")
@@ -263,7 +263,7 @@ def aula_ws_ticket(aula_id: str, user: User = Depends(get_current_user), db: Ses
         "kind": "ws_ticket",
         "sub": str(user.id),
         "name": user.name,
-        "role": user.role,
+        "role": effective_role(user),
         "room": str(aula_id),
         "exp": int(exp.timestamp()),
     }

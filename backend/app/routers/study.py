@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
-from ..auth import get_current_user
+from ..auth import get_current_user, is_effective_teacher
 from ..database import get_db
 from ..gemini import generate_json
 from ..models import (
@@ -41,7 +41,7 @@ MAX_CONTEXT_CHARS = 18000
 
 
 def _is_teacher(user: User) -> bool:
-    return user.role in ("admin", "teacher")
+    return is_effective_teacher(user)
 
 
 def _resolve_target_student(user: User, student_id: Optional[int], db: Session) -> User:
@@ -592,8 +592,8 @@ def submit_quiz_attempt(
     )
     db.add(attempt)
 
-    # Acreditar tiempo real en DailyStudy una vez por intento (para alumnos)
-    if user.role == "student" and total > 0:
+    # Acreditar tiempo real en DailyStudy una vez por intento (para alumnos o modo alumno)
+    if not is_effective_teacher(user) and total > 0:
         day = ref_today().isoformat()
         mins = max(1, min(10, round(total * 0.6)))
         ds = db.query(DailyStudy).filter_by(user_id=user.id, day=day).first()
@@ -603,7 +603,7 @@ def submit_quiz_attempt(
         ds.minutes = (ds.minutes or 0) + mins
 
     db.commit()
-    if user.role == "student":
+    if not is_effective_teacher(user):
         _persist_streak(db, user)
 
     return {

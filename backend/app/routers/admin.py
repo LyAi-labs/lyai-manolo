@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from ..database import get_db
 from ..models import Booking, User, Lesson, LessonProgress, ClassReport, TeacherSchedule
-from ..auth import get_current_user, hash_password
+from ..auth import get_current_user, hash_password, is_effective_teacher
 from ..schemas import UserOut, StudentCreate, StudentCreated, FinalizeIn
 from ..gemini import generate_json
 from .catalog import ref_today, get_week_slots
@@ -19,7 +19,7 @@ HHMM_RE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 
 
 def require_admin(user: User = Depends(get_current_user)) -> User:
-    if user.role not in ("admin", "teacher"):
+    if not is_effective_teacher(user):
         raise HTTPException(status_code=403, detail="Solo el profesor puede acceder")
     return user
 
