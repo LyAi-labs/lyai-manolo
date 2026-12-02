@@ -18,6 +18,7 @@ class Settings(BaseSettings):
     WEBRTC_TURN_URL: str = ""
     WEBRTC_TURN_USER: str = ""
     WEBRTC_TURN_PASS: str = ""
+    WEBRTC_TURN_SECRET: str = ""
 
     # Telegram dedicado (bot propio de Aula Francés — nunca compartir @LyAipa_bot).
     TG_BOT_TOKEN: str = ""

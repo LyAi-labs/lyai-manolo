@@ -22,7 +22,7 @@ export default {
     streak_other: '{{count}} jours de suite',
     streakGo: 'Continue comme ça !',
     streakZero: 'Lance ta série aujourd’hui',
-    teacherCard: 'Espace de Manolo',
+    teacherCard: 'Espace de {{name}}',
     teacherCardSub: 'Tes cours et élèves',
   },
   clases: {
@@ -357,7 +357,7 @@ export default {
     typePdf: 'PDF',
   },
   panel: {
-    title: 'Espace de Manolo',
+    title: 'Espace de {{name}}',
     skills: {
       tabProgress: 'Progrès', tabEval: 'Évaluer',
       evalTitle: 'Évaluer les compétences', evalNote: 'S’affichera dans le Progrès de l’élève.',
@@ -425,6 +425,7 @@ export default {
     autoPassword: 'Un mot de passe temporaire est généré automatiquement.',
   },
   aula: {
+    withTeacher: 'avec {{name}}',
     brandSub: 'avec Manolo',
     unitTitle: 'Unité 1 · Bonjour ! Je me présente',
     liveClass: 'Cours en direct avec Manolo',

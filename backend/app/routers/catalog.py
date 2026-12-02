@@ -64,9 +64,16 @@ def ice_servers_config() -> list[dict]:
         servers.append({"urls": stuns})
     if settings.WEBRTC_TURN_URL:
         entry: dict = {"urls": [u.strip() for u in settings.WEBRTC_TURN_URL.split(",") if u.strip()]}
-        if settings.WEBRTC_TURN_USER:
+        if settings.WEBRTC_TURN_SECRET:
+            # coturn use-auth-secret (TURN REST API): credencial efímera HMAC-SHA1, caduca en 12 h.
+            import base64, hashlib, hmac, time
+            username = f"{int(time.time()) + 12 * 3600}:aula"
+            digest = hmac.new(settings.WEBRTC_TURN_SECRET.encode(), username.encode(), hashlib.sha1).digest()
+            entry["username"] = username
+            entry["credential"] = base64.b64encode(digest).decode()
+        elif settings.WEBRTC_TURN_USER:
             entry["username"] = settings.WEBRTC_TURN_USER
-        if settings.WEBRTC_TURN_PASS:
+        if settings.WEBRTC_TURN_PASS and not settings.WEBRTC_TURN_SECRET:
             entry["credential"] = settings.WEBRTC_TURN_PASS
         servers.append(entry)
     return servers
@@ -237,7 +244,7 @@ def lesson_vocab(lesson_id: int, db: Session = Depends(get_db)):
 @router.get("/aula/{aula_id}")
 def aula(aula_id: str, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     booking, student = _authorize_aula(aula_id, user, db)
-    title = "Clase 1-a-1 · con Manolo"
+    title = "Clase 1-a-1"
     if booking:
         ct = booking.class_type.name if booking.class_type else "Clase"
         lvl = f" {booking.level}" if booking.level else ""

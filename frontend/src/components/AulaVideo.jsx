@@ -18,6 +18,7 @@ export default function AulaVideo({
   onRemoteScreenChange,
   onMicChange,
   onCamChange,
+  onRemoteNameChange,
 }) {
   const { t } = useTranslation()
   const localVideoRef = useRef(null)
@@ -36,6 +37,7 @@ export default function AulaVideo({
 
   const [connState, setConnState] = useState('connecting') // connecting | waiting | connected | slow | error
   const [remoteName, setRemoteName] = useState('')
+  useEffect(() => { onRemoteNameChange?.(remoteName) }, [remoteName])
   const [hasRemoteVideo, setHasRemoteVideo] = useState(false)
   const [muted, setMuted] = useState(true)
   const [camOff, setCamOff] = useState(false)

@@ -12,6 +12,7 @@ import {
 } from '../lib/api'
 import { localizeTypeLabel } from '../i18n/labels'
 import MaterialView from '../components/MaterialView'
+import { useAuth } from '../auth/AuthContext'
 
 const LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1']
 // Habilidades que evalúa Manolo (mismos colores que el donut del Progreso).
@@ -24,6 +25,8 @@ const SKILLS = [
 
 export default function PanelManolo() {
   const { t, i18n } = useTranslation()
+  const { user } = useAuth()
+  const firstName = (user?.name || '').split(' ')[0] || ''
   const [stats, setStats] = useState(null)
   const [today, setToday] = useState([])
   const [students, setStudents] = useState([])
@@ -76,7 +79,7 @@ export default function PanelManolo() {
           <Link to="/" className="lg:hidden mt-1"><ArrowLeft className="w-5 h-5" /></Link>
           <div className="min-w-0">
             <div className="text-[13px] font-semibold text-coral-600 flex items-center gap-1.5">
-              <Coffee className="w-4 h-4" />{t(greetKey, { name: 'Manolo' })} · <span className="text-slate-400 font-medium">{todayLabel}</span>
+              <Coffee className="w-4 h-4" />{t(greetKey, { name: firstName })} · <span className="text-slate-400 font-medium">{todayLabel}</span>
             </div>
             <h1 className="font-display text-2xl lg:text-[30px] font-bold leading-none mt-1 tnum">{t('panel.classesToday', { count: classes.length })}</h1>
           </div>

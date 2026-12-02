@@ -74,6 +74,8 @@ export default function Aula() {
   const roomKey = id || 'demo'
   const { user } = useAuth()
   const meTeacher = ['admin', 'teacher'].includes(user?.role)
+  const [remoteName, setRemoteName] = useState('')
+  const teacherName = ((meTeacher ? user?.name : remoteName) || '').split(' ')[0]
 
   const [data, setData] = useState(null)
   const [wsTicket, setWsTicket] = useState(null)
@@ -309,7 +311,7 @@ export default function Aula() {
         </div>
 
         <div className="min-w-0 max-w-[180px] lg:max-w-[230px]">
-          <div className="text-[13px] font-extrabold text-slate-900 truncate">{data?.title || t('aula.unitTitle')}</div>
+          <div className="text-[13px] font-extrabold text-slate-900 truncate">{data?.title ? (data.booking_id || !teacherName ? data.title : `${data.title} · ${t('aula.withTeacher', { name: teacherName })}`) : t('aula.unitTitle')}</div>
           <div className="text-[10.5px] text-slate-500 truncate hidden md:block">
             <b className="font-semibold text-slate-700">{t('aula.objectiveLabel')}</b> {goal}
           </div>
@@ -492,6 +494,7 @@ export default function Aula() {
               onRemoteScreenChange={setRemoteScreen}
               onMicChange={setMuted}
               onCamChange={setCamOff}
+              onRemoteNameChange={setRemoteName}
             />
             {mobileView === 'video' && (
               <div className="lg:hidden px-2 pb-2 h-64">

@@ -149,7 +149,7 @@ export default function Layout() {
             <div className="flex items-center gap-2.5">
               <div className="w-9 h-9 rounded-xl bg-white/20 grid place-items-center"><Shield className="w-5 h-5" /></div>
               <div className="leading-tight">
-                <div className="text-[14px] font-bold">{t('sidebar.teacherCard')}</div>
+                <div className="text-[14px] font-bold">{t('sidebar.teacherCard', { name: firstName })}</div>
                 <div className="text-[11px] text-white/80">{t('sidebar.teacherCardSub')}</div>
               </div>
             </div>
@@ -205,7 +205,7 @@ export default function Layout() {
           )}
           <LangSwitch />
           {isAdmin ? (
-            <NavLink to="/profe" className="text-coral-600" aria-label={t('sidebar.teacherCard')}><Shield className="w-5 h-5" /></NavLink>
+            <NavLink to="/profe" className="text-coral-600" aria-label={t('sidebar.teacherCard', { name: firstName })}><Shield className="w-5 h-5" /></NavLink>
           ) : null}
           <button onClick={doLogout} className="text-slate-400" aria-label={t('common.exit')}>
             <LogOut className="w-5 h-5" />

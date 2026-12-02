@@ -22,7 +22,7 @@ export default {
     streak_other: '{{count}} días en racha',
     streakGo: '¡Sigue así!',
     streakZero: 'Empieza tu racha hoy',
-    teacherCard: 'Panel de Manolo',
+    teacherCard: 'Panel de {{name}}',
     teacherCardSub: 'Tus clases y alumnos',
   },
   clases: {
@@ -355,7 +355,7 @@ export default {
     typePdf: 'PDF',
   },
   panel: {
-    title: 'Panel de Manolo',
+    title: 'Panel de {{name}}',
     skills: {
       tabProgress: 'Progreso', tabEval: 'Evaluar',
       evalTitle: 'Evaluar habilidades', evalNote: 'Se mostrará en el Progreso del alumno.',
@@ -423,6 +423,7 @@ export default {
     autoPassword: 'Se genera una contraseña temporal automática.',
   },
   aula: {
+    withTeacher: 'con {{name}}',
     brandSub: 'con Manolo',
     unitTitle: 'Unidad 1 · Bonjour ! Je me présente',
     liveClass: 'Clase en vivo con Manolo',

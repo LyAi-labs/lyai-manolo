@@ -33,6 +33,8 @@ services:
       TG_MANOLO_CHAT_ID: ${TG_MANOLO_CHAT_ID}
       TG_IGNACIO_CHAT_ID: ${TG_IGNACIO_CHAT_ID}
       TG_WEBHOOK_SECRET: ${TG_WEBHOOK_SECRET}
+      WEBRTC_TURN_URL: ${WEBRTC_TURN_URL:-}
+      WEBRTC_TURN_SECRET: ${WEBRTC_TURN_SECRET:-}
     # Nota M-04: @LyAipa_bot (lyai-monitoring/tg_bot_token) desmontado para no interferir con lyai-ski.
     # Cuando se cree un bot dedicado en @BotFather, fijar TG_BOT_TOKEN en .env.
     depends_on:
@@ -47,7 +49,38 @@ services:
     restart: unless-stopped
     environment:
       JWT_SECRET: ${JWT_SECRET}
+      YPERSISTENCE: /data
+    volumes:
+      - manolo_yjs_data:/data
     networks: [traefik_traefik]
+
+  # TURN (relay WebRTC cuando el P2P falla por NAT). Credenciales efímeras HMAC (use-auth-secret).
+  manolo-turn:
+    image: coturn/coturn:4.6
+    container_name: manolo-turn
+    restart: unless-stopped
+    network_mode: host
+    command:
+      - -n
+      - --listening-port=3478
+      - --external-ip=178.63.165.87
+      - --min-port=49160
+      - --max-port=49200
+      - --use-auth-secret
+      - --static-auth-secret=${WEBRTC_TURN_SECRET}
+      - --realm=manolo.lyai.fr
+      - --fingerprint
+      - --no-cli
+      - --no-tls
+      - --no-dtls
+      - --no-multicast-peers
+      - --denied-peer-ip=10.0.0.0-10.255.255.255
+      - --denied-peer-ip=172.16.0.0-172.31.255.255
+      - --denied-peer-ip=192.168.0.0-192.168.255.255
+      - --denied-peer-ip=127.0.0.0-127.255.255.255
+      - --denied-peer-ip=100.64.0.0-100.127.255.255
+      - --total-quota=20
+      - --log-file=stdout
 
 networks:
   manolo_net:
@@ -57,3 +90,4 @@ networks:
 
 volumes:
   manolo_pgdata:
+  manolo_yjs_data:
